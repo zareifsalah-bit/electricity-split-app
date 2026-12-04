@@ -12,26 +12,42 @@ void main() {
     expect(find.text('تلا والقرى المجاورة'), findsOneWidget);
   });
 
-  testWidgets('customer entry opens the customer ride request screen',
+  testWidgets('customer entry opens customer registration', (tester) async {
+    await tester.pumpWidget(const ToktokApp());
+
+    await tester.tap(find.text('أنا عميل'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تسجيل العميل'), findsOneWidget);
+    expect(find.text('الاسم بالكامل'), findsOneWidget);
+    expect(find.text('رقم الموبايل المصري'), findsOneWidget);
+    expect(find.text('متابعة والتحقق من الرقم'), findsOneWidget);
+  });
+
+  testWidgets('driver entry opens driver registration', (tester) async {
+    await tester.pumpWidget(const ToktokApp());
+
+    await tester.tap(find.text('أنا سائق'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تسجيل السائق'), findsOneWidget);
+    expect(find.text('انضم إلى توكتوك كسائق'), findsOneWidget);
+    expect(find.text('تفعيل حساب السائق يتطلب مراجعة البيانات والمستندات واعتماد الإدارة.'), findsOneWidget);
+  });
+
+  testWidgets('registration does not pretend SMS verification is active',
       (tester) async {
     await tester.pumpWidget(const ToktokApp());
 
     await tester.tap(find.text('أنا عميل'));
     await tester.pumpAndSettle();
 
-    expect(find.text('رايح فين؟'), findsOneWidget);
-    expect(find.text('اكتب وجهتك'), findsOneWidget);
-    expect(find.text('اعرض الأجرة'), findsOneWidget);
-  });
-
-  testWidgets('driver entry opens the driver dashboard', (tester) async {
-    await tester.pumpWidget(const ToktokApp());
-
-    await tester.tap(find.text('أنا سائق'));
+    await tester.enterText(find.byType(TextField).at(0), 'محمد');
+    await tester.enterText(find.byType(TextField).at(1), '01012345678');
+    await tester.tap(find.text('متابعة والتحقق من الرقم'));
     await tester.pumpAndSettle();
 
-    expect(find.text('حساب السائق'), findsOneWidget);
-    expect(find.text('بدء استقبال الطلبات'), findsOneWidget);
-    expect(find.text('الطلبات الجديدة'), findsOneWidget);
+    expect(find.text('التحقق بالرسالة النصية'), findsOneWidget);
+    expect(find.textContaining('إرسال رمز التحقق SMS لم يُفعّل بعد'), findsOneWidget);
   });
 }
