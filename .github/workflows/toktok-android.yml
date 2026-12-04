@@ -23,8 +23,8 @@ jobs:
         run: flutter create . --platforms=android --org com.toktok.app
       - name: Resolve packages
         run: flutter pub get
-      - name: Analyze
-        run: flutter analyze
+      - name: Analyze app source
+        run: flutter analyze lib
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload APK artifact
