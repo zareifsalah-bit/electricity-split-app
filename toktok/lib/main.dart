@@ -97,7 +97,7 @@ class WelcomeScreen extends StatelessWidget {
                 icon: Icons.person_pin_circle_outlined,
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const CustomerHome()),
+                  MaterialPageRoute(builder: (_) => const RegistrationScreen(role: 'customer')),
                 ),
               ),
               const SizedBox(height: 12),
@@ -106,7 +106,7 @@ class WelcomeScreen extends StatelessWidget {
                 icon: Icons.electric_rickshaw_outlined,
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const DriverHome()),
+                  MaterialPageRoute(builder: (_) => const RegistrationScreen(role: 'driver')),
                 ),
               ),
               const SizedBox(height: 20),
@@ -119,6 +119,129 @@ class WelcomeScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+class RegistrationScreen extends StatefulWidget {
+  final String role;
+  const RegistrationScreen({super.key, required this.role});
+
+  @override
+  State<RegistrationScreen> createState() => _RegistrationScreenState();
+}
+
+class _RegistrationScreenState extends State<RegistrationScreen> {
+  final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+
+  bool get isDriver => widget.role == 'driver';
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    phoneController.dispose();
+    super.dispose();
+  }
+
+  bool get phoneLooksValid {
+    final digits = phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return (digits.length == 11 && digits.startsWith('01')) ||
+        (digits.length == 12 && digits.startsWith('20'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(isDriver ? 'تسجيل السائق' : 'تسجيل العميل')),
+      body: ListView(
+        padding: const EdgeInsets.all(22),
+        children: [
+          const SizedBox(height: 18),
+          Icon(isDriver ? Icons.electric_rickshaw : Icons.person_pin_circle_outlined,
+              size: 58, color: ink),
+          const SizedBox(height: 16),
+          Text(
+            isDriver ? 'انضم إلى توكتوك كسائق' : 'أهلاً بيك في توكتوك',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: ink),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isDriver
+                ? 'سجّل بياناتك، وسيتم مراجعة طلبك قبل تفعيل استقبال الرحلات.'
+                : 'أدخل بياناتك للبدء في طلب مشاويرك داخل تلا والقرى المجاورة.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: muted, height: 1.5),
+          ),
+          const SizedBox(height: 28),
+          TextField(
+            controller: nameController,
+            textAlign: TextAlign.right,
+            decoration: InputDecoration(
+              labelText: 'الاسم بالكامل',
+              prefixIcon: const Icon(Icons.person_outline),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            textAlign: TextAlign.right,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'رقم الموبايل المصري',
+              hintText: '01xxxxxxxxx',
+              prefixIcon: const Icon(Icons.phone_android),
+              suffixText: '+20',
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+              helperText: 'يمكن إدخال الرقم بصيغة 01 أو 20',
+            ),
+          ),
+          const SizedBox(height: 22),
+          PrimaryButton(
+            text: 'متابعة والتحقق من الرقم',
+            icon: Icons.sms_outlined,
+            onPressed: () {
+              if (nameController.text.trim().isEmpty || !phoneLooksValid) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('اكتب الاسم ورقم موبايل مصري صحيحًا')),
+                );
+                return;
+              }
+              showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('التحقق بالرسالة النصية'),
+                  content: const Text(
+                    'تم تجهيز شاشة التسجيل، لكن إرسال رمز التحقق SMS لم يُفعّل بعد. لن ننشئ حسابًا أو نعرض رمزًا تجريبيًا قبل ربط خدمة تحقق حقيقية.',
+                    textAlign: TextAlign.right,
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('حسنًا'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          if (isDriver)
+            const Text(
+              'ملاحظة: تفعيل حساب السائق يتطلب مراجعة البيانات والمستندات واعتماد الإدارة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: muted, fontSize: 12, height: 1.5),
+            ),
+        ],
       ),
     );
   }
