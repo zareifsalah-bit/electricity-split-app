@@ -1,0 +1,537 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(const ToktokApp());
+
+const ink = Color(0xFF202124);
+const yellow = Color(0xFFFFC928);
+const paper = Color(0xFFF7F7F5);
+const muted = Color(0xFF73777D);
+const green = Color(0xFF18865A);
+
+class ToktokApp extends StatelessWidget {
+  const ToktokApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'توكتوك',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: paper,
+        colorScheme: ColorScheme.fromSeed(seedColor: yellow),
+      ),
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: const WelcomeScreen(),
+    );
+  }
+}
+
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              Center(
+                child: Container(
+                  width: 118,
+                  height: 118,
+                  decoration: BoxDecoration(
+                    color: yellow,
+                    borderRadius: BorderRadius.circular(34),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x22000000),
+                        blurRadius: 22,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.electric_rickshaw,
+                    size: 72,
+                    color: ink,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              const Text(
+                'توكتوك',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 38,
+                  fontWeight: FontWeight.w900,
+                  color: ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'مشوارك أسهل وأسرع',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: muted),
+              ),
+              const Spacer(),
+              const Text(
+                'تسجيل الدخول',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: ink,
+                ),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                text: 'أنا عميل',
+                icon: Icons.person_pin_circle_outlined,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CustomerHome()),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SecondaryButton(
+                text: 'أنا سائق',
+                icon: Icons.electric_rickshaw_outlined,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DriverHome()),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'تلا والقرى المجاورة',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CustomerHome extends StatefulWidget {
+  const CustomerHome({super.key});
+
+  @override
+  State<CustomerHome> createState() => _CustomerHomeState();
+}
+
+class _CustomerHomeState extends State<CustomerHome> {
+  final destination = TextEditingController();
+  bool showFareNotice = false;
+
+  @override
+  void dispose() {
+    destination.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('توكتوك', style: TextStyle(fontWeight: FontWeight.w900)),
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.account_circle_outlined, size: 28),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+        children: [
+          Container(
+            height: 225,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE7E9E6),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Stack(
+              children: [
+                const Center(
+                  child: Icon(Icons.map_outlined, size: 82, color: Color(0xFF9AA09A)),
+                ),
+                Positioned(
+                  right: 18,
+                  top: 18,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.my_location, size: 16, color: green),
+                        SizedBox(width: 6),
+                        Text('تلا', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ),
+                const Positioned(
+                  bottom: 18,
+                  left: 18,
+                  child: Icon(Icons.electric_rickshaw, size: 34, color: ink),
+                ),
+                const Positioned(
+                  bottom: 18,
+                  right: 18,
+                  child: Text(
+                    'الخريطة والموقع المباشر قيد الربط',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          const Text(
+            'رايح فين؟',
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: ink),
+          ),
+          const SizedBox(height: 14),
+          const LocationTile(
+            icon: Icons.circle,
+            color: green,
+            title: 'نقطة الانطلاق',
+            value: 'موقعي الحالي - تلا (تجريبي)',
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: destination,
+            textAlign: TextAlign.right,
+            decoration: InputDecoration(
+              hintText: 'اكتب وجهتك',
+              prefixIcon: const Icon(Icons.location_on_outlined, color: ink),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onChanged: (_) => setState(() => showFareNotice = false),
+          ),
+          const SizedBox(height: 14),
+          if (showFareNotice)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Text(
+                'سيظهر السعر المعتمد من الإدارة هنا بعد ربط قاعدة البيانات. لا يتم تأكيد أي أجرة تقديرية الآن.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: ink, height: 1.5),
+              ),
+            ),
+          const SizedBox(height: 14),
+          PrimaryButton(
+            text: 'اعرض الأجرة',
+            icon: Icons.arrow_back_rounded,
+            onPressed: () {
+              if (destination.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('اكتب وجهتك أولًا')),
+                );
+                return;
+              }
+              setState(() => showFareNotice = true);
+            },
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'الدفع نقدًا للسائق عند انتهاء الرحلة',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted, fontSize: 12),
+          ),
+        ],
+      ),
+      bottomNavigationBar: const AppBottomBar(),
+    );
+  }
+}
+
+class DriverHome extends StatefulWidget {
+  const DriverHome({super.key});
+
+  @override
+  State<DriverHome> createState() => _DriverHomeState();
+}
+
+class _DriverHomeState extends State<DriverHome> {
+  bool online = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('حساب السائق', style: TextStyle(fontWeight: FontWeight.w900)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: ink,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'حالة استقبال الرحلات',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  online ? 'أنت متصل الآن (محليًا)' : 'أنت غير متصل',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: online ? Colors.white : yellow,
+                    foregroundColor: ink,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  onPressed: () => setState(() => online = !online),
+                  child: Text(
+                    online ? 'إيقاف استقبال الطلبات' : 'بدء استقبال الطلبات',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'ملخص اليوم',
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink),
+          ),
+          const SizedBox(height: 12),
+          const Row(
+            children: [
+              Expanded(
+                child: StatCard(
+                  title: 'الرحلات',
+                  value: '0',
+                  icon: Icons.route_outlined,
+                ),
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: StatCard(
+                  title: 'الإيراد',
+                  value: '0 ج.م',
+                  icon: Icons.payments_outlined,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('الطلبات الجديدة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                SizedBox(height: 10),
+                Text('لا توجد طلبات حاليًا', style: TextStyle(color: muted)),
+                SizedBox(height: 4),
+                Text(
+                  'طلبات الرحلات الفعلية ستظهر هنا بعد ربط النظام الخلفي.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: const AppBottomBar(),
+    );
+  }
+}
+
+class LocationTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String value;
+
+  const LocationTile({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.edit_location_alt_outlined, color: muted),
+            const Spacer(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 11, color: muted)),
+                const SizedBox(height: 3),
+                Text(value, style: const TextStyle(fontWeight: FontWeight.bold, color: ink)),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Icon(icon, color: color, size: 12),
+          ],
+        ),
+      );
+}
+
+class StatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+
+  const StatCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Icon(icon, color: muted),
+            const SizedBox(height: 12),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: ink,
+              ),
+            ),
+            Text(title, style: const TextStyle(color: muted)),
+          ],
+        ),
+      );
+}
+
+class PrimaryButton extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const PrimaryButton({
+    super.key,
+    required this.text,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: yellow,
+          foregroundColor: ink,
+          padding: const EdgeInsets.symmetric(vertical: 17),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      );
+}
+
+class SecondaryButton extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  const SecondaryButton({
+    super.key,
+    required this.text,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ink,
+          side: const BorderSide(color: Color(0xFFD8DADD)),
+          padding: const EdgeInsets.symmetric(vertical: 17),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      );
+}
+
+class AppBottomBar extends StatelessWidget {
+  const AppBottomBar({super.key});
+
+  @override
+  Widget build(BuildContext context) => NavigationBar(
+        height: 68,
+        selectedIndex: 0,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'الرحلات'),
+          NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
+        ],
+      );
+}
