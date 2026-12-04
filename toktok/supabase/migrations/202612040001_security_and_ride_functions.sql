@@ -123,6 +123,13 @@ begin
     raise exception 'Authentication required';
   end if;
 
+  if not exists (
+    select 1 from public.profiles
+     where id = v_user_id and role = 'customer' and status = 'active'
+  ) then
+    raise exception 'An active customer account is required';
+  end if;
+
   if nullif(trim(p_pickup_label), '') is null
      or nullif(trim(p_destination_label), '') is null then
     raise exception 'Pickup and destination are required';
@@ -160,6 +167,23 @@ begin
 end;
 $$;
 
+
+-- SECURITY DEFINER helper avoids recursive RLS evaluation on profiles.
+create or replace function public.is_active_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.profiles
+     where id = auth.uid() and role = 'admin' and status = 'active'
+  );
+$;
+revoke execute on function public.is_active_admin() from public, anon;
+grant execute on function public.is_active_admin() to authenticated;
+
 -- Enable RLS on every table exposed through the Supabase API.
 alter table public.profiles enable row level security;
 alter table public.drivers enable row level security;
@@ -181,27 +205,19 @@ grant select on public.profiles, public.drivers, public.rides,
 
 create policy profiles_read_self_or_admin on public.profiles
 for select to authenticated
-using (id = auth.uid() or exists (
-  select 1 from public.profiles me where me.id = auth.uid() and me.role = 'admin' and me.status = 'active'
-));
+using (id = auth.uid() or public.is_active_admin());
 
 create policy drivers_read_self_or_admin on public.drivers
 for select to authenticated
-using (profile_id = auth.uid() or exists (
-  select 1 from public.profiles me where me.id = auth.uid() and me.role = 'admin' and me.status = 'active'
-));
+using (profile_id = auth.uid() or public.is_active_admin());
 
 create policy service_areas_read_active on public.service_areas
 for select to authenticated
-using (is_active or exists (
-  select 1 from public.profiles me where me.id = auth.uid() and me.role = 'admin' and me.status = 'active'
-));
+using (is_active or public.is_active_admin());
 
 create policy fare_routes_read_active on public.fare_routes
 for select to authenticated
-using (is_active or exists (
-  select 1 from public.profiles me where me.id = auth.uid() and me.role = 'admin' and me.status = 'active'
-));
+using (is_active or public.is_active_admin());
 
 create policy rides_read_participant_or_admin on public.rides
 for select to authenticated
