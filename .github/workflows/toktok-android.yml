@@ -25,6 +25,8 @@ jobs:
         run: flutter pub get
       - name: Analyze app source
         run: flutter analyze lib --no-fatal-infos
+      - name: Run widget tests
+        run: flutter test
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload APK artifact
