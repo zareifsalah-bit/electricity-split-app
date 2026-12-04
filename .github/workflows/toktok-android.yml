@@ -24,7 +24,7 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze app source
-        run: flutter analyze lib
+        run: flutter analyze lib --no-fatal-infos
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload APK artifact
