@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'backend/toktok_backend.dart';
+import 'backend/ride_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -142,6 +143,11 @@ class RegistrationScreen extends StatefulWidget {
 class _RegistrationScreenState extends State<RegistrationScreen> {
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
+  final otpController = TextEditingController();
+  final repository = RideRepository();
+
+  bool otpSent = false;
+  bool isLoading = false;
 
   bool get isDriver => widget.role == 'driver';
 
@@ -149,13 +155,85 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   void dispose() {
     nameController.dispose();
     phoneController.dispose();
+    otpController.dispose();
     super.dispose();
   }
 
-  bool get phoneLooksValid {
+  String get phoneE164 {
     final digits = phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return (digits.length == 11 && digits.startsWith('01')) ||
-        (digits.length == 12 && digits.startsWith('20'));
+    if (digits.startsWith('01') && digits.length == 11) {
+      return '+20${digits.substring(1)}';
+    }
+    if (digits.startsWith('20') && digits.length == 12) {
+      return '+$digits';
+    }
+    return '';
+  }
+
+  bool get phoneLooksValid => phoneE164.isNotEmpty;
+
+  void showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> submitRegistration() async {
+    if (nameController.text.trim().isEmpty || !phoneLooksValid) {
+      showMessage('اكتب الاسم ورقم موبايل مصري صحيحًا');
+      return;
+    }
+
+    if (!ToktokBackend.isConfigured) {
+      showMessage('التسجيل الفعلي يحتاج ربط خادم توكتوك أولًا. يمكنك استعراض الواجهة التجريبية.');
+      return;
+    }
+
+    setState(() => isLoading = true);
+    try {
+      if (!otpSent) {
+        await repository.sendPhoneOtp(phoneE164);
+        if (!mounted) return;
+        setState(() => otpSent = true);
+        showMessage('تم إرسال رمز التحقق إلى رقمك');
+        return;
+      }
+
+      final token = otpController.text.trim();
+      if (token.length < 4) {
+        showMessage('أدخل رمز التحقق الذي وصلك');
+        return;
+      }
+
+      await repository.verifyPhoneOtp(
+        phoneE164: phoneE164,
+        token: token,
+      );
+      await repository.completeProfile(nameController.text.trim());
+
+      var profile = await repository.currentProfile();
+      if (isDriver && profile['role'] != 'driver') {
+        await repository.applyAsDriver();
+        profile = await repository.currentProfile();
+      }
+
+      if (!mounted) return;
+      final isRegisteredDriver = profile['role'] == 'driver';
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => isRegisteredDriver
+              ? const DriverHome()
+              : const CustomerHome(),
+        ),
+        (_) => false,
+      );
+    } catch (error) {
+      showMessage('تعذر إكمال التسجيل: $error');
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
   }
 
   @override
@@ -199,6 +277,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             controller: phoneController,
             keyboardType: TextInputType.phone,
             textAlign: TextAlign.right,
+            enabled: !otpSent,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: 'رقم الموبايل المصري',
@@ -211,35 +290,42 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               helperText: 'يمكن إدخال الرقم بصيغة 01 أو 20',
             ),
           ),
+          if (otpSent) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: otpController,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              maxLength: 6,
+              decoration: InputDecoration(
+                labelText: 'رمز التحقق SMS',
+                prefixIcon: const Icon(Icons.lock_outline),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           PrimaryButton(
-            text: 'متابعة والتحقق من الرقم',
-            icon: Icons.sms_outlined,
-            onPressed: () {
-              if (nameController.text.trim().isEmpty || !phoneLooksValid) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('اكتب الاسم ورقم موبايل مصري صحيحًا')),
-                );
-                return;
-              }
-              showDialog<void>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: const Text('التحقق بالرسالة النصية'),
-                  content: const Text(
-                    'تم تجهيز شاشة التسجيل، لكن إرسال رمز التحقق SMS لم يُفعّل بعد. لن ننشئ حسابًا أو نعرض رمزًا تجريبيًا قبل ربط خدمة تحقق حقيقية.',
-                    textAlign: TextAlign.right,
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('حسنًا'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            text: isLoading
+                ? 'جارٍ التنفيذ...'
+                : otpSent
+                    ? 'تأكيد الرمز والدخول'
+                    : 'إرسال رمز التحقق',
+            icon: otpSent ? Icons.verified_user_outlined : Icons.sms_outlined,
+            onPressed: isLoading ? null : submitRegistration,
           ),
+          if (otpSent)
+            TextButton(
+              onPressed: isLoading
+                  ? null
+                  : () => setState(() {
+                        otpSent = false;
+                        otpController.clear();
+                      }),
+              child: const Text('تغيير رقم الموبايل'),
+            ),
           const SizedBox(height: 12),
           SecondaryButton(
             text: 'استعراض الواجهة (تجريبي)',
