@@ -51,8 +51,6 @@ void main() {
     expect(find.text('التحقق بالرسالة النصية'), findsOneWidget);
     expect(find.textContaining('إرسال رمز التحقق SMS لم يُفعّل بعد'), findsOneWidget);
   });
-}
-
   testWidgets('customer preview opens and bottom navigation destinations respond',
       (tester) async {
     await tester.pumpWidget(const ToktokApp());
@@ -68,3 +66,4 @@ void main() {
     expect(find.text('رحلاتي'), findsOneWidget);
     expect(find.textContaining('سجل الرحلات سيظهر هنا'), findsOneWidget);
   });
+}
