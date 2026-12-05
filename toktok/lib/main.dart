@@ -750,6 +750,7 @@ class _DriverHomeState extends State<DriverHome> {
   bool online = false;
   bool loading = false;
   bool approved = false;
+  bool onTrip = false;
   String? approvalStatus;
   String? errorMessage;
   List<Map<String, dynamic>> requests = const [];
@@ -781,6 +782,7 @@ class _DriverHomeState extends State<DriverHome> {
         approvalStatus = nextApproval;
         approved = nextApproval == 'approved';
         online = nextOnline;
+        onTrip = driver['availability'] == 'on_trip';
         requests = nextRequests;
       });
     } catch (error) {
@@ -896,7 +898,9 @@ class _DriverHomeState extends State<DriverHome> {
                 Text(
                   waitingForApproval
                       ? 'حسابك قيد المراجعة'
-                      : online
+                      : onTrip
+                          ? 'أنت في رحلة الآن'
+                          : online
                           ? backendConnected
                               ? 'أنت متصل الآن'
                               : 'أنت متصل الآن (محليًا)'
@@ -923,7 +927,7 @@ class _DriverHomeState extends State<DriverHome> {
                     foregroundColor: ink,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  onPressed: loading || waitingForApproval ? null : _toggleAvailability,
+                  onPressed: loading || waitingForApproval || onTrip ? null : _toggleAvailability,
                   child: Text(
                     loading
                         ? 'جارٍ التحديث...'
