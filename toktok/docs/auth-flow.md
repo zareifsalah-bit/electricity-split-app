@@ -38,4 +38,4 @@ Toktok is one Android application with two role-specific experiences: customer a
 - Privacy policy and user consent text appropriate to the production service.
 
 ## Current implementation status
-This document specifies the intended production flow. The current Flutter screens are a UI prototype; phone OTP, backend sessions, document uploads, and admin approval are not live until the provider and backend are configured and tested end-to-end.
+The Flutter client now contains the Supabase OTP request/verification flow, profile completion RPC, and driver application RPC. The flow becomes operational only when a real Supabase project is supplied at build time, Phone Auth and an Egyptian SMS provider are configured, and all migrations are applied. Driver document capture/upload and the connected admin review UI are still pending. No live OTP or production session has been verified yet.
