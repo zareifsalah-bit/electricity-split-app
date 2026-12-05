@@ -18,6 +18,7 @@ Apply these files in order using the Supabase SQL Editor or reviewed migrations:
 2. `toktok/supabase/migrations/202612040001_security_and_ride_functions.sql`
 3. `toktok/supabase/migrations/202612050001_dispatch_and_trip_lifecycle.sql`
 4. `toktok/supabase/migrations/202612050002_admin_operations.sql`
+5. `toktok/supabase/migrations/202612050003_profile_completion.sql`
 
 Review the SQL against the target project before applying it. The migration is source code in GitHub; it has not been applied to a live database by this repository workflow.
 
