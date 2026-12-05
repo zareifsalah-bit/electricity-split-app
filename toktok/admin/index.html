@@ -48,6 +48,7 @@ label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
 <div class="stat"><span>رحلات اليوم</span><strong id="rideCount">—</strong></div>
 <div class="stat"><span>السائقون المتصلون</span><strong id="onlineCount">—</strong></div>
 </div>
+<section class="card" style="margin-top:16px"><div class="section-head"><h2>مراجعة مستندات السائقين</h2></div><p class="muted">افتح كل مستند وراجعه قبل اعتماد ملف المستندات.</p><div class="table-wrap"><table><thead><tr><th>السائق</th><th>بطاقة الوجهين</th><th>الفيش والتشبيه</th><th>إثبات ملكية الخط</th><th>حالة المستندات</th><th>الإجراء</th></tr></thead><tbody id="documentsBody"><tr><td colspan="6">جارٍ التحميل...</td></tr></tbody></table></div></section>
 <section class="card" style="margin-top:16px"><div class="section-head"><h2>طلبات اعتماد السائقين</h2></div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>المركبة</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="driversBody"><tr><td colspan="5">جارٍ التحميل...</td></tr></tbody></table></div></section>
 <div class="form-grid">
 <section class="card"><h2>إضافة منطقة خدمة</h2><p class="muted">أضف تلا أو قرية/منطقة معتمدة لتظهر في التطبيق.</p>
@@ -111,7 +112,7 @@ async function refreshAll(){
    const p=d.profiles||{};return '<tr><td>'+esc(p.full_name)+'</td><td>'+esc(p.phone)+'</td><td>'+esc([d.vehicle_plate,d.vehicle_color].filter(Boolean).join(' / '))+'</td><td><span class="status">معلق</span></td><td><div class="actions"><button data-review="'+esc(d.profile_id)+'" data-status="approved">اعتماد</button><button class="danger" data-review="'+esc(d.profile_id)+'" data-status="rejected">رفض</button></div></td></tr>';
   }).join(''):'<tr><td colspan="5">لا توجد طلبات اعتماد معلقة.</td></tr>';
   el('ridesBody').innerHTML=rides.data.length?rides.data.map(r=>'<tr><td>'+esc(r.pickup_label)+'</td><td>'+esc(r.destination_label)+'</td><td>'+esc(r.fare_egp)+' ج.م</td><td>'+esc(r.status)+'</td><td>'+new Date(r.requested_at).toLocaleString('ar-EG')+'</td></tr>').join(''):'<tr><td colspan="5">لا توجد رحلات.</td></tr>';
-  await Promise.all([loadAreasAndFares(),loadAudit()]);
+  await Promise.all([loadAreasAndFares(),loadAudit(),loadDriverDocuments()]);
  }catch(e){message(e.message||String(e),true);}
 }
 async function loadAreasAndFares(){
@@ -123,6 +124,27 @@ async function loadAreasAndFares(){
  const options=areas.data.filter(a=>a.is_active).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+' - '+esc(a.city)+'</option>').join('');
  el('pickupArea').innerHTML=options;el('destinationArea').innerHTML=options;
  el('faresBody').innerHTML=fares.data.length?fares.data.map(f=>'<tr><td>'+esc(f.pickup?.name)+'</td><td>'+esc(f.destination?.name)+'</td><td>'+esc(f.fare_egp)+' ج.م</td><td>'+ (f.is_active?'نشط':'متوقف') +'</td></tr>').join(''):'<tr><td colspan="4">لم تتم إضافة أسعار بعد.</td></tr>';
+}
+async function loadDriverDocuments(){
+ const {data,error}=await supabase.from('driver_verification_documents').select('driver_id,national_id_front_path,national_id_back_path,criminal_record_path,phone_ownership_path,review_status,profiles(full_name,phone)').order('submitted_at',{ascending:false});
+ if(error) throw error;
+ const rows=await Promise.all(data.map(async d=>{
+  const paths=[d.national_id_front_path,d.national_id_back_path,d.criminal_record_path,d.phone_ownership_path];
+  const urls=await Promise.all(paths.map(async p=>{
+   const {data,error}=await supabase.storage.from('driver-verification-documents').createSignedUrl(p,180);
+   return error?'#':data.signedUrl;
+  }));
+  const link=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+label+'</a>';
+  const status=d.review_status==='approved'?'معتمدة':d.review_status==='rejected'?'مرفوضة':'معلقة';
+  return '<tr><td>'+esc(d.profiles?.full_name)+'<br>'+esc(d.profiles?.phone)+'</td><td>'+link(urls[0],'الوجه الأمامي')+' / '+link(urls[1],'الوجه الخلفي')+'</td><td>'+link(urls[2],'فتح الفيش')+'</td><td>'+link(urls[3],'فتح الإثبات')+'</td><td>'+status+'</td><td><div class="actions"><button data-doc-review="'+esc(d.driver_id)+'" data-status="approved">اعتماد المستندات</button><button class="danger" data-doc-review="'+esc(d.driver_id)+'" data-status="rejected">رفض</button></div></td></tr>';
+ }));
+ el('documentsBody').innerHTML=rows.length?rows.join(''):'<tr><td colspan="6">لا توجد مستندات مرفوعة.</td></tr>';
+}
+async function reviewDocuments(id,status){
+ const {error}=await supabase.rpc('admin_review_driver_documents',{p_driver_id:id,p_review_status:status,p_note:null});
+ if(error) throw error;
+ message(status==='approved'?'تم اعتماد المستندات. يمكنك الآن اعتماد السائق.':'تم رفض المستندات.');
+ await refreshAll();
 }
 async function loadAudit(){
  const {data,error}=await supabase.from('admin_audit_logs').select('action,entity_type,entity_id,created_at').order('created_at',{ascending:false}).limit(20);
@@ -149,6 +171,10 @@ el('loginBtn').addEventListener('click',login);
 el('password').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
 el('refresh').addEventListener('click',refreshAll);
 el('logout').addEventListener('click',async()=>{if(supabase)await supabase.auth.signOut();location.reload();});
+el('documentsBody').addEventListener('click',async e=>{
+ const button=e.target.closest('button[data-doc-review]');if(!button)return;
+ try{await reviewDocuments(button.dataset.docReview,button.dataset.status);}catch(err){message(err.message||String(err),true);}
+});
 el('driversBody').addEventListener('click',async e=>{
  const button=e.target.closest('button[data-review]');if(!button)return;
  try{await reviewDriver(button.dataset.review,button.dataset.status);}catch(err){message(err.message||String(err),true);}
