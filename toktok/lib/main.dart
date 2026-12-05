@@ -505,13 +505,99 @@ class DriverHome extends StatefulWidget {
 }
 
 class _DriverHomeState extends State<DriverHome> {
+  final repository = RideRepository();
   bool online = false;
+  bool loading = false;
+  bool approved = false;
+  String? approvalStatus;
+  String? errorMessage;
+  List<Map<String, dynamic>> requests = const [];
+
+  bool get backendConnected => ToktokBackend.isConfigured;
+
+  @override
+  void initState() {
+    super.initState();
+    if (backendConnected) _refreshDriverData();
+  }
+
+  Future<void> _refreshDriverData() async {
+    if (!backendConnected || loading) return;
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      final driver = await repository.driverDetails();
+      final nextApproval = driver['approval_status'] as String?;
+      final nextOnline = driver['availability'] == 'online';
+      List<Map<String, dynamic>> nextRequests = const [];
+      if (nextApproval == 'approved' && nextOnline) {
+        nextRequests = await repository.availableRides();
+      }
+      if (!mounted) return;
+      setState(() {
+        approvalStatus = nextApproval;
+        approved = nextApproval == 'approved';
+        online = nextOnline;
+        requests = nextRequests;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _toggleAvailability() async {
+    if (!backendConnected) {
+      setState(() => online = !online);
+      return;
+    }
+    if (!approved || loading) return;
+    setState(() => loading = true);
+    try {
+      await repository.setDriverAvailability(!online);
+      await _refreshDriverData();
+    } catch (error) {
+      if (mounted) {
+        setState(() => errorMessage = error.toString());
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _acceptRequest(String rideId) async {
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      await repository.acceptRide(rideId);
+      await _refreshDriverData();
+    } catch (error) {
+      if (mounted) setState(() => errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final waitingForApproval = backendConnected && approvalStatus != 'approved';
     return Scaffold(
       appBar: AppBar(
         title: const Text('حساب السائق', style: TextStyle(fontWeight: FontWeight.w900)),
+        actions: [
+          if (backendConnected)
+            IconButton(
+              onPressed: loading ? null : _refreshDriverData,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'تحديث البيانات',
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(18),
@@ -532,14 +618,28 @@ class _DriverHomeState extends State<DriverHome> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  online ? 'أنت متصل الآن (محليًا)' : 'أنت غير متصل',
+                  waitingForApproval
+                      ? 'حسابك قيد المراجعة'
+                      : online
+                          ? backendConnected
+                              ? 'أنت متصل الآن'
+                              : 'أنت متصل الآن (محليًا)'
+                          : 'أنت غير متصل',
                   textAlign: TextAlign.right,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 26,
+                    fontSize: 25,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
+                if (waitingForApproval) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    'لن تتمكن من استقبال الرحلات قبل اعتماد بياناتك من الإدارة.',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: Colors.white70, height: 1.5),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 FilledButton(
                   style: FilledButton.styleFrom(
@@ -547,15 +647,33 @@ class _DriverHomeState extends State<DriverHome> {
                     foregroundColor: ink,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  onPressed: () => setState(() => online = !online),
+                  onPressed: loading || waitingForApproval ? null : _toggleAvailability,
                   child: Text(
-                    online ? 'إيقاف استقبال الطلبات' : 'بدء استقبال الطلبات',
+                    loading
+                        ? 'جارٍ التحديث...'
+                        : online
+                            ? 'إيقاف استقبال الطلبات'
+                            : 'بدء استقبال الطلبات',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
+                if (!backendConnected)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(
+                      'وضع استعراض تجريبي — الاتصال محلي ولا يستقبل طلبات حقيقية.',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ),
               ],
             ),
           ),
+          if (errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(errorMessage!, textAlign: TextAlign.right,
+                style: const TextStyle(color: Colors.red)),
+          ],
           const SizedBox(height: 20),
           const Text(
             'ملخص اليوم',
@@ -565,21 +683,9 @@ class _DriverHomeState extends State<DriverHome> {
           const SizedBox(height: 12),
           const Row(
             children: [
-              Expanded(
-                child: StatCard(
-                  title: 'الرحلات',
-                  value: '0',
-                  icon: Icons.route_outlined,
-                ),
-              ),
+              Expanded(child: StatCard(title: 'الرحلات', value: '—', icon: Icons.route_outlined)),
               SizedBox(width: 10),
-              Expanded(
-                child: StatCard(
-                  title: 'الإيراد',
-                  value: '0 ج.م',
-                  icon: Icons.payments_outlined,
-                ),
-              ),
+              Expanded(child: StatCard(title: 'الإيراد', value: '— ج.م', icon: Icons.payments_outlined)),
             ],
           ),
           const SizedBox(height: 22),
@@ -589,18 +695,56 @@ class _DriverHomeState extends State<DriverHome> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('الطلبات الجديدة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                SizedBox(height: 10),
-                Text('لا توجد طلبات حاليًا', style: TextStyle(color: muted)),
-                SizedBox(height: 4),
-                Text(
-                  'طلبات الرحلات الفعلية ستظهر هنا بعد ربط النظام الخلفي.',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(color: muted, fontSize: 13),
-                ),
+                const Text('الطلبات الجديدة',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                if (!backendConnected)
+                  const Text('طلبات الرحلات الفعلية ستظهر هنا بعد ربط النظام الخلفي.',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(color: muted, fontSize: 13))
+                else if (waitingForApproval)
+                  const Text('لا يمكن عرض الطلبات قبل اعتماد حساب السائق.',
+                      style: TextStyle(color: muted))
+                else if (!online)
+                  const Text('فعّل استقبال الرحلات لتظهر الطلبات المتاحة.',
+                      style: TextStyle(color: muted))
+                else if (requests.isEmpty)
+                  const Text('لا توجد طلبات متاحة حاليًا.',
+                      style: TextStyle(color: muted))
+                else
+                  ...requests.map((ride) {
+                    final rideId = ride['ride_id'] as String;
+                    return Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: paper,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('من: ${ride['pickup_label'] ?? '—'}',
+                              textAlign: TextAlign.right),
+                          const SizedBox(height: 5),
+                          Text('إلى: ${ride['destination_label'] ?? '—'}',
+                              textAlign: TextAlign.right),
+                          const SizedBox(height: 5),
+                          Text('الأجرة: ${ride['fare_egp'] ?? '—'} ج.م',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: loading ? null : () => _acceptRequest(rideId),
+                            child: const Text('قبول الرحلة'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
               ],
             ),
           ),
