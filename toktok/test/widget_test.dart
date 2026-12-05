@@ -52,3 +52,19 @@ void main() {
     expect(find.textContaining('إرسال رمز التحقق SMS لم يُفعّل بعد'), findsOneWidget);
   });
 }
+
+  testWidgets('customer preview opens and bottom navigation destinations respond',
+      (tester) async {
+    await tester.pumpWidget(const ToktokApp());
+
+    await tester.tap(find.text('أنا عميل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('استعراض الواجهة (تجريبي)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('رايح فين؟'), findsOneWidget);
+    await tester.tap(find.text('الرحلات'));
+    await tester.pumpAndSettle();
+    expect(find.text('رحلاتي'), findsOneWidget);
+    expect(find.textContaining('سجل الرحلات سيظهر هنا'), findsOneWidget);
+  });
