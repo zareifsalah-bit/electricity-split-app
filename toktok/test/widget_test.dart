@@ -12,8 +12,8 @@ void main() {
   });
 
   testWidgets('customer registration requires name and phone and makes email optional', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1080, 1920));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1080, 1920));
+    tester.view.devicePixelRatio = 1);
     await tester.pumpWidget(const ToktokApp());
     await tester.tap(find.text('أنا عميل'));
     await tester.pumpAndSettle();
@@ -22,13 +22,13 @@ void main() {
     expect(find.text('رقم الموبايل المصري'), findsOneWidget);
     expect(find.text('البريد الإلكتروني (اختياري)'), findsOneWidget);
     expect(find.text('إرسال رمز التحقق'), findsOneWidget);
-    await tester.view.resetPhysicalSize();
-    await tester.view.resetDevicePixelRatio();
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 
   testWidgets('driver registration displays all mandatory verification documents', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1080, 2400));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1080, 2400));
+    tester.view.devicePixelRatio = 1);
     await tester.pumpWidget(const ToktokApp());
     await tester.tap(find.text('أنا سائق'));
     await tester.pumpAndSettle();
@@ -40,7 +40,7 @@ void main() {
     expect(find.text('بطاقة الرقم القومي — الوجه الخلفي'), findsOneWidget);
     expect(find.text('فيش وتشبيه جنائي'), findsOneWidget);
     expect(find.text('إثبات رسمي أن خط الموبايل مسجل باسمك'), findsOneWidget);
-    await tester.view.resetPhysicalSize();
-    await tester.view.resetDevicePixelRatio();
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 }
