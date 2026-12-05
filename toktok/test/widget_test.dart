@@ -45,7 +45,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(0), 'محمد');
     await tester.enterText(find.byType(TextField).at(1), '01012345678');
-    await tester.tap(find.text('متابعة والتحقق من الرقم'));
+    await tester.tap(find.text('إرسال رمز التحقق'));
     await tester.pumpAndSettle();
 
     expect(find.text('التسجيل الفعلي يحتاج ربط خادم توكتوك أولًا. يمكنك استعراض الواجهة التجريبية.'), findsOneWidget);
