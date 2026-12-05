@@ -662,10 +662,57 @@ class AppBottomBar extends StatelessWidget {
   Widget build(BuildContext context) => NavigationBar(
         height: 68,
         selectedIndex: 0,
+        onDestinationSelected: (index) {
+          if (index == 0) return;
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SimpleDestinationScreen(
+                title: index == 1 ? 'رحلاتي' : 'حسابي',
+                icon: index == 1 ? Icons.receipt_long_outlined : Icons.person_outline,
+                message: index == 1
+                    ? 'سجل الرحلات سيظهر هنا بعد تسجيل الدخول وربط قاعدة البيانات.'
+                    : 'بيانات الحساب وإعداداته ستتاح بعد تفعيل التسجيل والتحقق.',
+              ),
+            ),
+          );
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'الرحلات'),
           NavigationDestination(icon: Icon(Icons.person_outline), label: 'حسابي'),
         ],
+      );
+}
+
+class SimpleDestinationScreen extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final String message;
+
+  const SimpleDestinationScreen({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 64, color: ink),
+                const SizedBox(height: 18),
+                Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                Text(message, textAlign: TextAlign.center, style: const TextStyle(color: muted, height: 1.6)),
+              ],
+            ),
+          ),
+        ),
       );
 }
