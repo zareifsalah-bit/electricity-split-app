@@ -1007,7 +1007,7 @@ class StatCard extends StatelessWidget {
 class PrimaryButton extends StatelessWidget {
   final String text;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const PrimaryButton({
     super.key,
