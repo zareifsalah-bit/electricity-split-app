@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import 'backend/toktok_backend.dart';
 import 'backend/ride_repository.dart';
+import 'backend/location_service.dart';
+import 'backend/map_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -359,6 +362,11 @@ class CustomerHome extends StatefulWidget {
 
 class _CustomerHomeState extends State<CustomerHome> {
   final repository = RideRepository();
+  final locationService = LocationService();
+  GoogleMapController? mapController;
+  LatLng? pickupPoint;
+  LatLng? destinationPoint;
+  bool locating = false;
   List<Map<String, dynamic>> areas = const [];
   String? pickupAreaId;
   String? destinationAreaId;
@@ -400,6 +408,30 @@ class _CustomerHomeState extends State<CustomerHome> {
     return '${area['name']} - ${area['city']}';
   }
 
+  Future<void> _locatePickup() async {
+    if (!MapConfig.isConfigured) {
+      setState(() => errorMessage = 'مفتاح الخرائط غير مضاف إلى نسخة التطبيق.');
+      return;
+    }
+    setState(() {
+      locating = true;
+      errorMessage = null;
+    });
+    try {
+      final position = await locationService.currentPosition();
+      final point = LatLng(position.latitude, position.longitude);
+      if (!mounted) return;
+      setState(() => pickupPoint = point);
+      await mapController?.animateCamera(
+        CameraUpdate.newLatLngZoom(point, 16),
+      );
+    } catch (error) {
+      if (mounted) setState(() => errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => locating = false);
+    }
+  }
+
   Future<void> _getFare() async {
     if (!ToktokBackend.isConfigured) {
       setState(() => errorMessage = 'ربط قاعدة البيانات مطلوب لعرض الأجرة المعتمدة.');
@@ -432,6 +464,10 @@ class _CustomerHomeState extends State<CustomerHome> {
 
   Future<void> _requestRide() async {
     if (quotedFare == null || pickupAreaId == null || destinationAreaId == null) return;
+    if (pickupPoint == null || destinationPoint == null) {
+      setState(() => errorMessage = 'حدد موقع الانطلاق والوجهة على الخريطة أولًا.');
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -464,6 +500,10 @@ class _CustomerHomeState extends State<CustomerHome> {
         destinationAreaId: destinationAreaId!,
         pickupLabel: areaLabel(pickupAreaId),
         destinationLabel: areaLabel(destinationAreaId),
+        pickupLat: pickupPoint!.latitude,
+        pickupLng: pickupPoint!.longitude,
+        destinationLat: destinationPoint!.latitude,
+        destinationLng: destinationPoint!.longitude,
       );
       if (!mounted) return;
       setState(() => createdRideId = rideId);
@@ -493,51 +533,78 @@ class _CustomerHomeState extends State<CustomerHome> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
         children: [
-          Container(
-            height: 225,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE7E9E6),
+          if (MapConfig.isConfigured)
+            ClipRRect(
               borderRadius: BorderRadius.circular(24),
-            ),
-            child: Stack(
-              children: [
-                const Center(
-                  child: Icon(Icons.map_outlined, size: 82, color: Color(0xFF9AA09A)),
-                ),
-                Positioned(
-                  right: 18,
-                  top: 18,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.location_city_outlined, size: 16, color: green),
-                        SizedBox(width: 6),
-                        Text('تلا', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ],
-                    ),
+              child: SizedBox(
+                height: 225,
+                child: GoogleMap(
+                  initialCameraPosition: const CameraPosition(
+                    target: LatLng(30.67980, 30.94364),
+                    zoom: 14,
                   ),
+                  myLocationButtonEnabled: false,
+                  zoomControlsEnabled: false,
+                  markers: {
+                    if (pickupPoint != null)
+                      Marker(
+                        markerId: const MarkerId('pickup'),
+                        position: pickupPoint!,
+                        infoWindow: const InfoWindow(title: 'نقطة الانطلاق'),
+                      ),
+                    if (destinationPoint != null)
+                      Marker(
+                        markerId: const MarkerId('destination'),
+                        position: destinationPoint!,
+                        infoWindow: const InfoWindow(title: 'الوجهة'),
+                      ),
+                  },
+                  onMapCreated: (controller) => mapController = controller,
+                  onTap: (point) => setState(() {
+                    destinationPoint = point;
+                    quotedFare = null;
+                  }),
                 ),
-                const Positioned(
-                  bottom: 18,
-                  left: 18,
-                  child: Icon(Icons.electric_rickshaw, size: 34, color: ink),
+              ),
+            )
+          else
+            Container(
+              height: 225,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE7E9E6),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.map_outlined, size: 70, color: Color(0xFF9AA09A)),
+                    SizedBox(height: 8),
+                    Text('الخريطة ستظهر بعد إضافة مفتاح Google Maps',
+                        style: TextStyle(fontSize: 12, color: muted)),
+                  ],
                 ),
-                const Positioned(
-                  bottom: 18,
-                  right: 18,
-                  child: Text(
-                    'الخرائط والموقع المباشر قيد الربط',
-                    style: TextStyle(fontSize: 11, color: muted),
+              ),
+            ),
+          if (MapConfig.isConfigured) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: locating ? null : _locatePickup,
+                    icon: const Icon(Icons.my_location),
+                    label: Text(locating ? 'جارٍ تحديد الموقع...' : 'استخدم موقعي كنقطة انطلاق'),
                   ),
                 ),
               ],
             ),
-          ),
+            const Text(
+              'اضغط على الخريطة لتحديد الوجهة. علامة الموقع الأخضر للانطلاق والعلامة الأخرى للوجهة.',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 11, color: muted),
+            ),
+          ],
           const SizedBox(height: 22),
           const Text(
             'رايح فين؟',
