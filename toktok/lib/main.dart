@@ -424,7 +424,15 @@ class _DriverDocumentPicker extends StatelessWidget {
       allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
       withData: true,
     );
-    if (result != null && result.files.isNotEmpty) onPicked(result.files.single);
+    if (result == null || result.files.isEmpty) return;
+    final selected = result.files.single;
+    if (selected.size > 10 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حجم الملف يجب ألا يتجاوز 10 ميجابايت')),
+      );
+      return;
+    }
+    onPicked(selected);
   }
 
   @override
