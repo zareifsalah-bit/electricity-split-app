@@ -234,6 +234,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               );
             },
           ),
+          const SizedBox(height: 12),
+          SecondaryButton(
+            text: 'استعراض الواجهة (تجريبي)',
+            icon: Icons.visibility_outlined,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => isDriver ? const DriverHome() : const CustomerHome(),
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           if (isDriver)
             const Text(
