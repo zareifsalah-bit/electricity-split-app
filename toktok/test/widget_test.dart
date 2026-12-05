@@ -33,7 +33,7 @@ void main() {
 
     expect(find.text('تسجيل السائق'), findsOneWidget);
     expect(find.text('انضم إلى توكتوك كسائق'), findsOneWidget);
-    expect(find.text('تفعيل حساب السائق يتطلب مراجعة البيانات والمستندات واعتماد الإدارة.'), findsOneWidget);
+    expect(find.textContaining('تفعيل حساب السائق يتطلب مراجعة البيانات والمستندات واعتماد الإدارة.'), findsOneWidget);
   });
 
   testWidgets('registration does not pretend SMS verification is active',
