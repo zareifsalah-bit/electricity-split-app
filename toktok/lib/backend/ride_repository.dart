@@ -91,6 +91,17 @@ class RideRepository {
     return result as String;
   }
 
+  Future<Map<String, dynamic>> driverDetails() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('Authentication required');
+    final row = await _client
+        .from('drivers')
+        .select('approval_status, availability, vehicle_plate, vehicle_color')
+        .eq('profile_id', userId)
+        .single();
+    return Map<String, dynamic>.from(row);
+  }
+
   Future<void> setDriverAvailability(bool online) async {
     await _client.rpc(
       'set_driver_availability',
