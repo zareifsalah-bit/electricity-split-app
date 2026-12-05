@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:file_picker/file_picker.dart';
 
 import 'backend/toktok_backend.dart';
 import 'backend/ride_repository.dart';
@@ -149,6 +150,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final phoneController = TextEditingController();
   final otpController = TextEditingController();
   final repository = RideRepository();
+  final emailController = TextEditingController();
+  final Map<String, PlatformFile?> driverDocuments = {
+    'national_id_front': null,
+    'national_id_back': null,
+    'criminal_record': null,
+    'phone_ownership': null,
+  };
 
   bool otpSent = false;
   bool isLoading = false;
@@ -160,6 +168,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     nameController.dispose();
     phoneController.dispose();
     otpController.dispose();
+    emailController.dispose();
     super.dispose();
   }
 
@@ -185,7 +194,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> submitRegistration() async {
     if (nameController.text.trim().isEmpty || !phoneLooksValid) {
-      showMessage('اكتب الاسم ورقم موبايل مصري صحيحًا');
+      showMessage('الاسم ورقم الموبايل المصري مطلوبان');
+      return;
+    }
+
+    if (isDriver && driverDocuments.values.any((file) => file == null)) {
+      showMessage('ارفع بطاقة الرقم القومي من الوجهين والفيش والتشبيه وإثبات ملكية الخط');
       return;
     }
 
@@ -214,11 +228,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         phoneE164: phoneE164,
         token: token,
       );
-      await repository.completeProfile(nameController.text.trim());
+      await repository.completeProfile(
+        nameController.text.trim(),
+        email: isDriver ? null : (emailController.text.trim().isEmpty ? null : emailController.text.trim()),
+      );
 
       var profile = await repository.currentProfile();
-      if (isDriver && profile['role'] != 'driver') {
-        await repository.applyAsDriver();
+      if (isDriver) {
+        if (profile['role'] != 'driver') await repository.applyAsDriver();
+        for (final entry in driverDocuments.entries) {
+          final file = entry.value!;
+          if (file.bytes == null) throw StateError('تعذر قراءة الملف ${entry.key}');
+          await repository.uploadDriverDocument(
+            documentType: entry.key,
+            fileName: file.name,
+            bytes: file.bytes!,
+          );
+        }
         profile = await repository.currentProfile();
       }
 
@@ -276,6 +302,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
             ),
           ),
+          if (!isDriver) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              textAlign: TextAlign.right,
+              decoration: InputDecoration(
+                labelText: 'البريد الإلكتروني (اختياري)',
+                prefixIcon: const Icon(Icons.email_outlined),
+                filled: true, fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           TextField(
             controller: phoneController,
@@ -294,6 +334,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               helperText: 'يمكن إدخال الرقم بصيغة 01 أو 20',
             ),
           ),
+          if (isDriver) ...[
+            const SizedBox(height: 22),
+            const Text('مستندات السائق (كلها إلزامية)', textAlign: TextAlign.right,
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: ink)),
+            const SizedBox(height: 8),
+            const Text('ارفع صورًا واضحة أو ملفات PDF. لن يتم تفعيل حسابك قبل مراجعة الإدارة.',
+              textAlign: TextAlign.right, style: TextStyle(color: muted, height: 1.5)),
+            const SizedBox(height: 10),
+            ...[
+              ('national_id_front', 'بطاقة الرقم القومي — الوجه الأمامي'),
+              ('national_id_back', 'بطاقة الرقم القومي — الوجه الخلفي'),
+              ('criminal_record', 'فيش وتشبيه جنائي'),
+              ('phone_ownership', 'إثبات رسمي أن خط الموبايل مسجل باسمك'),
+            ].map((item) => _DriverDocumentPicker(
+              title: item.$2,
+              file: driverDocuments[item.$1],
+              onPicked: (file) => setState(() => driverDocuments[item.$1] = file),
+            )),
+          ],
           if (otpSent) ...[
             const SizedBox(height: 14),
             TextField(
@@ -352,6 +411,39 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       ),
     );
   }
+}
+
+class _DriverDocumentPicker extends StatelessWidget {
+  final String title;
+  final PlatformFile? file;
+  final ValueChanged<PlatformFile> onPicked;
+  const _DriverDocumentPicker({required this.title, required this.file, required this.onPicked});
+
+  Future<void> _pick() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+      withData: true,
+    );
+    if (result != null && result.files.isNotEmpty) onPicked(result.files.single);
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    child: Row(children: [
+      Icon(file == null ? Icons.upload_file_outlined : Icons.check_circle, color: file == null ? muted : green),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text(title, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(file?.name ?? 'لم يتم اختيار ملف', textAlign: TextAlign.right,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11)),
+      ])),
+      TextButton(onPressed: _pick, child: Text(file == null ? 'اختيار' : 'تغيير')),
+    ]),
+  );
 }
 
 class CustomerHome extends StatefulWidget {
