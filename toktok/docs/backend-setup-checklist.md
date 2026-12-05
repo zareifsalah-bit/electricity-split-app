@@ -15,7 +15,7 @@ This document is the hand-off checklist for connecting the Flutter app to a real
 Apply these files in order using the Supabase SQL Editor or reviewed migrations:
 
 1. `toktok/backend/schema.sql`
-2. `toktok/supabase/migrations/202612040001_security_and_ride_functions.sql`
+2. `toktok/supabase/migrations/202612040001_security_and_ride_functions.sql`\n3. `toktok/supabase/migrations/202612050001_dispatch_and_trip_lifecycle.sql`
 
 Review the SQL against the target project before applying it. The migration is source code in GitHub; it has not been applied to a live database by this repository workflow.
 
