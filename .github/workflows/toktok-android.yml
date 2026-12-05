@@ -11,6 +11,7 @@ on:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: toktok
@@ -18,7 +19,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.38.3
           channel: stable
+          cache: true
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.toktok.app
       - name: Resolve packages
