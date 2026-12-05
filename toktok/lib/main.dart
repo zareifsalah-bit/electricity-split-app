@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data';
 
 import 'backend/toktok_backend.dart';
 import 'backend/ride_repository.dart';
@@ -236,15 +237,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       var profile = await repository.currentProfile();
       if (isDriver) {
         if (profile['role'] != 'driver') await repository.applyAsDriver();
+        final uploads = <String, ({String fileName, Uint8List bytes})>{};
         for (final entry in driverDocuments.entries) {
           final file = entry.value!;
           if (file.bytes == null) throw StateError('تعذر قراءة الملف ${entry.key}');
-          await repository.uploadDriverDocument(
-            documentType: entry.key,
-            fileName: file.name,
-            bytes: file.bytes!,
-          );
+          uploads[entry.key] = (fileName: file.name, bytes: file.bytes!);
         }
+        await repository.uploadDriverDocuments(uploads);
         profile = await repository.currentProfile();
       }
 
