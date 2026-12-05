@@ -38,7 +38,13 @@ class RideRepository {
     final paths = <String, String>{};
     for (final type in required) {
       final file = documents[type]!;
+      if (file.bytes.isEmpty || file.bytes.length > 10 * 1024 * 1024) {
+        throw StateError('حجم المستند غير صالح: $type');
+      }
       final extension = file.fileName.split('.').last.toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'pdf'].contains(extension)) {
+        throw StateError('صيغة المستند غير مدعومة: $type');
+      }
       final contentType = extension == 'pdf' ? 'application/pdf' : (extension == 'png' ? 'image/png' : 'image/jpeg');
       final path = '$userId/$type-${DateTime.now().microsecondsSinceEpoch}.$extension';
       await _client.storage.from('driver-verification-documents').uploadBinary(
