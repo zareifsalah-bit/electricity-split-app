@@ -66,4 +66,19 @@ void main() {
     expect(find.text('رحلاتي'), findsOneWidget);
     expect(find.textContaining('سجل الرحلات سيظهر هنا'), findsOneWidget);
   });
+  testWidgets('driver preview toggles local availability state', (tester) async {
+    await tester.pumpWidget(const ToktokApp());
+
+    await tester.tap(find.text('أنا سائق'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('استعراض الواجهة (تجريبي)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('أنت غير متصل'), findsOneWidget);
+    await tester.tap(find.text('بدء استقبال الطلبات'));
+    await tester.pumpAndSettle();
+    expect(find.text('أنت متصل الآن (محليًا)'), findsOneWidget);
+    expect(find.text('إيقاف استقبال الطلبات'), findsOneWidget);
+  });
+
 }
