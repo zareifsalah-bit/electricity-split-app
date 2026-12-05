@@ -28,6 +28,42 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.toktok.app
+      - name: Configure Android maps and location permissions
+        env:
+          MAPS_API_KEY: ${{ secrets.TOKTOK_GOOGLE_MAPS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          permissions = [
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+          ]
+          for permission in permissions:
+              name = permission.split('"')[1]
+              if name not in source:
+                  source = source.replace("<application", permission + "\\n    <application", 1)
+          if "com.google.android.geo.API_KEY" not in source:
+              key = os.environ.get("MAPS_API_KEY", "")
+              metadata = (
+                  '        <meta-data android:name="com.google.android.geo.API_KEY" '
+                  f'android:value="{key}" />\\n'
+              )
+              source = source.replace("</application>", metadata + "    </application>", 1)
+          manifest.write_text(source)
+
+          gradle_kts = Path("android/app/build.gradle.kts")
+          gradle = Path("android/app/build.gradle")
+          target = gradle_kts if gradle_kts.exists() else gradle
+          if target.exists():
+              text = target.read_text()
+              text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+              text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+              target.write_text(text)
+          PY
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze app source
@@ -35,7 +71,9 @@ jobs:
       - name: Run widget tests
         run: flutter test
       - name: Build debug APK
-        run: flutter build apk --debug
+        env:
+          MAPS_API_KEY: ${{ secrets.TOKTOK_GOOGLE_MAPS_API_KEY }}
+        run: flutter build apk --debug --dart-define=GOOGLE_MAPS_API_KEY="$MAPS_API_KEY"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
