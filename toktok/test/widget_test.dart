@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toktok/main.dart';
 
@@ -11,9 +10,7 @@ void main() {
     expect(find.text('تلا والقرى المجاورة'), findsOneWidget);
   });
 
-  testWidgets('customer registration requires name and phone and makes email optional', (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920));
-    tester.view.devicePixelRatio = 1);
+  testWidgets('customer registration shows required details and optional email', (tester) async {
     await tester.pumpWidget(const ToktokApp());
     await tester.tap(find.text('أنا عميل'));
     await tester.pumpAndSettle();
@@ -22,13 +19,9 @@ void main() {
     expect(find.text('رقم الموبايل المصري'), findsOneWidget);
     expect(find.text('البريد الإلكتروني (اختياري)'), findsOneWidget);
     expect(find.text('إرسال رمز التحقق'), findsOneWidget);
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
   });
 
-  testWidgets('driver registration displays all mandatory verification documents', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400));
-    tester.view.devicePixelRatio = 1);
+  testWidgets('driver registration displays mandatory verification documents', (tester) async {
     await tester.pumpWidget(const ToktokApp());
     await tester.tap(find.text('أنا سائق'));
     await tester.pumpAndSettle();
@@ -40,7 +33,5 @@ void main() {
     expect(find.text('بطاقة الرقم القومي — الوجه الخلفي'), findsOneWidget);
     expect(find.text('فيش وتشبيه جنائي'), findsOneWidget);
     expect(find.text('إثبات رسمي أن خط الموبايل مسجل باسمك'), findsOneWidget);
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
   });
 }
