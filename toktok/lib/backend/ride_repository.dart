@@ -48,6 +48,18 @@ class RideRepository {
     return Map<String, dynamic>.from(row);
   }
 
+  Future<List<Map<String, dynamic>>> serviceAreas() async {
+    final result = await _client
+        .from('service_areas')
+        .select('id, name, city')
+        .eq('is_active', true)
+        .order('city')
+        .order('name');
+    return (result as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> quoteRide({
     required String pickupAreaId,
     required String destinationAreaId,
