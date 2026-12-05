@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 
-void main() => runApp(const ToktokApp());
+import 'backend/toktok_backend.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ToktokBackend.initialize();
+  runApp(const ToktokApp());
+}
 
 const ink = Color(0xFF202124);
 const yellow = Color(0xFFFFC928);
