@@ -1,59 +1,159 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#202124">
-  <title>توكتوك | لوحة الإدارة</title>
-  <style>
-    :root{--ink:#202124;--yellow:#ffc928;--paper:#f5f6f4;--muted:#747980;--line:#e7e8e5;--green:#18865a}
-    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
-    header{background:var(--ink);color:#fff;padding:20px clamp(18px,4vw,48px);display:flex;justify-content:space-between;align-items:center;gap:16px}
-    .brand{font-size:25px;font-weight:900}.brand small{display:block;color:#c7c9cc;font-size:12px;font-weight:400;margin-top:5px}
-    .pill{background:#34373a;color:#fff;border-radius:30px;padding:9px 14px;font-size:12px}
-    main{max-width:1200px;margin:28px auto;padding:0 18px}
-    h1{font-size:25px;margin:0 0 7px}.sub{color:var(--muted);margin:0 0 22px;font-size:14px}
-    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-    .card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:19px;box-shadow:0 3px 14px #15151506}
-    .stat-label{color:var(--muted);font-size:13px}.stat-value{font-size:29px;font-weight:900;margin-top:12px}
-    .section{margin-top:22px}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
-    h2{font-size:18px;margin:0}.tag{font-size:11px;background:#fff4c9;padding:7px 10px;border-radius:20px}
-    .empty{text-align:center;color:var(--muted);padding:28px 12px;font-size:13px}
-    .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
-    .route{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);gap:10px;font-size:13px}
-    .route:last-child{border:0}.fare{font-weight:900;white-space:nowrap}
-    .note{color:var(--muted);font-size:12px;line-height:1.7}
-    footer{text-align:center;color:var(--muted);font-size:11px;padding:30px}
-    @media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#202124"><title>توكتوك | إدارة التشغيل</title>
+<style>
+:root{--ink:#202124;--yellow:#ffc928;--paper:#f5f6f4;--muted:#747980;--line:#e7e8e5;--green:#18865a;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:var(--ink);color:#fff;padding:18px clamp(16px,4vw,42px);display:flex;justify-content:space-between;align-items:center;gap:14px}
+.brand{font-size:24px;font-weight:900}.brand small{display:block;color:#c7c9cc;font-size:12px;font-weight:400;margin-top:5px}
+button{border:0;border-radius:11px;padding:11px 15px;background:var(--yellow);color:var(--ink);font-weight:800;cursor:pointer}
+button.secondary{background:#f0f1ef;border:1px solid var(--line)}button.danger{background:#fff0ef;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1250px;margin:24px auto;padding:0 16px}.hidden{display:none!important}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:0}.muted,.note{color:var(--muted);font-size:13px;line-height:1.7}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;min-width:0}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:15px;padding:16px}.stat span{font-size:12px;color:var(--muted)}.stat strong{display:block;font-size:27px;margin-top:9px}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:600px}th,td{text-align:right;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}th{color:var(--muted);font-weight:600}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.status{font-size:11px;padding:5px 9px;border-radius:20px;background:#f0f1ef}
+#message{padding:12px;border-radius:10px;margin-bottom:12px;background:#fff4c9;color:var(--ink);display:none}
+#message.error{background:#fff0ef;color:var(--red)}#message.show{display:block}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
 </head>
 <body>
-  <header><div class="brand">توكتوك<small>لوحة إدارة التشغيل — تلا والقرى المجاورة</small></div><div class="pill">نسخة واجهة أولية · غير متصلة ببيانات حقيقية</div></header>
-  <main>
-    <h1>نظرة عامة</h1><p class="sub">متابعة التشغيل والسائقين والرحلات والأسعار من مكان واحد.</p>
-    <section class="stats">
-      <div class="card"><div class="stat-label">إجمالي السائقين</div><div class="stat-value">—</div></div>
-      <div class="card"><div class="stat-label">طلبات اعتماد معلقة</div><div class="stat-value">—</div></div>
-      <div class="card"><div class="stat-label">رحلات اليوم</div><div class="stat-value">—</div></div>
-      <div class="card"><div class="stat-label">السائقون المتصلون</div><div class="stat-value">—</div></div>
-    </section>
-    <div class="grid">
-      <section class="section card">
-        <div class="section-head"><h2>طلبات اعتماد السائقين</h2><span class="tag">تحتاج مراجعة</span></div>
-        <div class="empty">لا توجد بيانات فعلية حتى الآن.<br>ستظهر طلبات التسجيل والمستندات هنا بعد ربط الخادم.</div>
-      </section>
-      <section class="section card">
-        <div class="section-head"><h2>إدارة خطوط السير والأسعار</h2><span class="tag">تسعير مركزي</span></div>
-        <div class="route"><span>منطقة الانطلاق ← الوجهة</span><span class="fare">السعر</span></div>
-        <div class="empty">لم تتم إضافة خطوط سير بعد.</div>
-      </section>
-    </div>
-    <section class="section card">
-      <div class="section-head"><h2>متابعة الرحلات</h2><span class="tag">مباشر عند الربط</span></div>
-      <div class="empty">ستظهر الرحلات النشطة وسجل الحالات والإلغاءات هنا.</div>
-    </section>
-    <p class="note">تنبيه أمني: هذه واجهة عرض فقط. يجب تنفيذ تسجيل دخول إداري وصلاحيات خادمية وسجل تدقيق قبل استخدامها فعليًا. لا تُدخل بيانات عملاء أو سائقين حقيقية في هذه النسخة.</p>
-  </main>
-  <footer>توكتوك © — لوحة الإدارة الأولية</footer>
-</body>
-</html>
+<header><div class="brand">توكتوك<small>إدارة التشغيل — تلا والقرى المجاورة</small></div><div><span id="adminEmail" class="muted"></span> <button id="logout" class="secondary hidden">تسجيل الخروج</button></div></header>
+<main>
+<div id="message" role="status"></div>
+<section id="login" class="card">
+<h1>دخول الإدارة</h1><p class="muted">اتصل بمشروع Supabase الخاص بتوكتوك ثم سجّل بحساب إداري معتمد.</p>
+<div class="form-grid">
+<div><label for="projectUrl">رابط مشروع Supabase</label><input id="projectUrl" type="url" placeholder="https://project.supabase.co" autocomplete="url"></div>
+<div><label for="publicKey">Publishable / Anon Key</label><input id="publicKey" type="password" placeholder="مفتاح العميل العام" autocomplete="off"></div>
+<div><label for="email">البريد الإلكتروني الإداري</label><input id="email" type="email" autocomplete="username"></div>
+<div><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password"></div>
+</div><p style="margin:14px 0 0"><button id="loginBtn">دخول آمن</button></p>
+<p class="note">لا تستخدم مفتاح service_role هنا. يجب إنشاء حساب الإدارة ومنحه role=admin وstatus=active من إجراء موثوق خارج لوحة الإدارة.</p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="section-head"><div><h1>نظرة عامة</h1><p class="muted">بيانات مباشرة من قاعدة البيانات وفق صلاحيات حساب الإدارة.</p></div><button id="refresh" class="secondary">تحديث البيانات</button></div>
+<div class="stats">
+<div class="stat"><span>إجمالي السائقين</span><strong id="driverCount">—</strong></div>
+<div class="stat"><span>طلبات اعتماد معلقة</span><strong id="pendingCount">—</strong></div>
+<div class="stat"><span>رحلات اليوم</span><strong id="rideCount">—</strong></div>
+<div class="stat"><span>السائقون المتصلون</span><strong id="onlineCount">—</strong></div>
+</div>
+<section class="card" style="margin-top:16px"><div class="section-head"><h2>طلبات اعتماد السائقين</h2></div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>المركبة</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="driversBody"><tr><td colspan="5">جارٍ التحميل...</td></tr></tbody></table></div></section>
+<div class="form-grid">
+<section class="card"><h2>إضافة منطقة خدمة</h2><p class="muted">أضف تلا أو قرية/منطقة معتمدة لتظهر في التطبيق.</p>
+<div style="margin-top:12px"><label for="areaName">اسم المنطقة</label><input id="areaName" placeholder="مثال: تلا"></div>
+<div style="margin-top:10px"><label for="areaCity">المدينة / المركز</label><input id="areaCity" value="تلا"></div>
+<p style="margin-bottom:0"><button id="addArea">حفظ المنطقة</button></p></section>
+<section class="card"><h2>إضافة أو تحديث سعر مسار</h2><p class="muted">السعر يُحسب من قاعدة البيانات، وليس من جهاز العميل.</p>
+<div style="margin-top:12px"><label for="pickupArea">منطقة الانطلاق</label><select id="pickupArea"></select></div>
+<div style="margin-top:10px"><label for="destinationArea">الوجهة</label><select id="destinationArea"></select></div>
+<div style="margin-top:10px"><label for="fare">السعر بالجنيه المصري</label><input id="fare" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+<p style="margin-bottom:0"><button id="saveFare">حفظ السعر</button></p></section>
+</div>
+<section class="card"><div class="section-head"><h2>خطوط السير والأسعار</h2></div><div class="table-wrap"><table><thead><tr><th>من</th><th>إلى</th><th>السعر</th><th>الحالة</th></tr></thead><tbody id="faresBody"></tbody></table></div></section>
+<section class="card"><div class="section-head"><h2>أحدث الرحلات</h2></div><div class="table-wrap"><table><thead><tr><th>الانطلاق</th><th>الوجهة</th><th>الأجرة</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody id="ridesBody"></tbody></table></div></section>
+<section class="card"><div class="section-head"><h2>سجل إجراءات الإدارة</h2></div><div class="table-wrap"><table><thead><tr><th>الإجراء</th><th>النوع</th><th>المعرّف</th><th>التاريخ</th></tr></thead><tbody id="auditBody"></tbody></table></div></section>
+</section>
+</main>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+let supabase = null;
+const el = id => document.getElementById(id);
+function message(text, error=false){const box=el('message');box.textContent=text;box.className=error?'show error':'show';}
+function clearMessage(){el('message').className='';}
+function esc(value){return String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setBusy(button,busy){button.disabled=busy;}
+async function requireAdmin(){
+ const {data,error}=await supabase.from('profiles').select('role,status,full_name').eq('id',(await supabase.auth.getUser()).data.user.id).single();
+ if(error) throw error;
+ if(data.role!=='admin'||data.status!=='active') throw new Error('هذا الحساب غير مخوّل بالدخول إلى لوحة الإدارة.');
+ el('adminEmail').textContent=data.full_name||'مدير النظام';
+}
+async function login(){
+ clearMessage();setBusy(el('loginBtn'),true);
+ try{
+  const url=el('projectUrl').value.trim(),key=el('publicKey').value.trim();
+  if(!url.startsWith('https://')||!key) throw new Error('أدخل رابط المشروع ومفتاح العميل العام.');
+  supabase=createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const {error}=await supabase.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});
+  if(error) throw error;
+  await requireAdmin();
+  el('login').classList.add('hidden');el('dashboard').classList.remove('hidden');el('logout').classList.remove('hidden');
+  await refreshAll();
+ }catch(e){if(supabase) await supabase.auth.signOut();message(e.message||String(e),true);}
+ finally{setBusy(el('loginBtn'),false);}
+}
+async function refreshAll(){
+ clearMessage();
+ try{
+  const [drivers,allDrivers,rides,online]=await Promise.all([
+   supabase.from('drivers').select('profile_id,approval_status,availability,vehicle_plate,vehicle_color,profiles(full_name,phone)').eq('approval_status','pending').order('profile_id'),
+   supabase.from('drivers').select('profile_id',{count:'exact',head:true}),
+   supabase.from('rides').select('id,pickup_label,destination_label,fare_egp,status,requested_at').order('requested_at',{ascending:false}).limit(20),
+   supabase.from('drivers').select('profile_id',{count:'exact',head:true}).eq('availability','online')
+  ]);
+  for(const r of [drivers,allDrivers,rides,online]) if(r.error) throw r.error;
+  el('driverCount').textContent=allDrivers.count??0;el('pendingCount').textContent=drivers.data.length;
+  const today=new Date();today.setHours(0,0,0,0);
+  el('rideCount').textContent=rides.data.filter(r=>new Date(r.requested_at)>=today).length;
+  el('onlineCount').textContent=online.count??0;
+  el('driversBody').innerHTML=drivers.data.length?drivers.data.map(d=>{
+   const p=d.profiles||{};return '<tr><td>'+esc(p.full_name)+'</td><td>'+esc(p.phone)+'</td><td>'+esc([d.vehicle_plate,d.vehicle_color].filter(Boolean).join(' / '))+'</td><td><span class="status">معلق</span></td><td><div class="actions"><button data-review="'+esc(d.profile_id)+'" data-status="approved">اعتماد</button><button class="danger" data-review="'+esc(d.profile_id)+'" data-status="rejected">رفض</button></div></td></tr>';
+  }).join(''):'<tr><td colspan="5">لا توجد طلبات اعتماد معلقة.</td></tr>';
+  el('ridesBody').innerHTML=rides.data.length?rides.data.map(r=>'<tr><td>'+esc(r.pickup_label)+'</td><td>'+esc(r.destination_label)+'</td><td>'+esc(r.fare_egp)+' ج.م</td><td>'+esc(r.status)+'</td><td>'+new Date(r.requested_at).toLocaleString('ar-EG')+'</td></tr>').join(''):'<tr><td colspan="5">لا توجد رحلات.</td></tr>';
+  await Promise.all([loadAreasAndFares(),loadAudit()]);
+ }catch(e){message(e.message||String(e),true);}
+}
+async function loadAreasAndFares(){
+ const [areas,fares]=await Promise.all([
+  supabase.from('service_areas').select('id,name,city,is_active').order('city').order('name'),
+  supabase.from('fare_routes').select('id,fare_egp,is_active,pickup:service_areas!fare_routes_pickup_area_id_fkey(name),destination:service_areas!fare_routes_destination_area_id_fkey(name)').order('updated_at',{ascending:false})
+ ]);
+ if(areas.error) throw areas.error;if(fares.error) throw fares.error;
+ const options=areas.data.filter(a=>a.is_active).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+' - '+esc(a.city)+'</option>').join('');
+ el('pickupArea').innerHTML=options;el('destinationArea').innerHTML=options;
+ el('faresBody').innerHTML=fares.data.length?fares.data.map(f=>'<tr><td>'+esc(f.pickup?.name)+'</td><td>'+esc(f.destination?.name)+'</td><td>'+esc(f.fare_egp)+' ج.م</td><td>'+ (f.is_active?'نشط':'متوقف') +'</td></tr>').join(''):'<tr><td colspan="4">لم تتم إضافة أسعار بعد.</td></tr>';
+}
+async function loadAudit(){
+ const {data,error}=await supabase.from('admin_audit_logs').select('action,entity_type,entity_id,created_at').order('created_at',{ascending:false}).limit(20);
+ if(error) throw error;
+ el('auditBody').innerHTML=data.length?data.map(a=>'<tr><td>'+esc(a.action)+'</td><td>'+esc(a.entity_type)+'</td><td>'+esc(a.entity_id)+'</td><td>'+new Date(a.created_at).toLocaleString('ar-EG')+'</td></tr>').join(''):'<tr><td colspan="4">لا توجد إجراءات مسجلة.</td></tr>';
+}
+async function reviewDriver(id,status){
+ const {error}=await supabase.rpc('admin_review_driver',{p_driver_id:id,p_approval_status:status,p_note:null});
+ if(error) throw error;message(status==='approved'?'تم اعتماد السائق.':'تم رفض طلب السائق.');await refreshAll();
+}
+async function addArea(){
+ const name=el('areaName').value.trim(),city=el('areaCity').value.trim();
+ if(!name||!city) throw new Error('أدخل اسم المنطقة والمدينة.');
+ const {error}=await supabase.rpc('admin_upsert_service_area',{p_area_id:null,p_name:name,p_city:city,p_is_active:true});
+ if(error) throw error;el('areaName').value='';message('تم حفظ منطقة الخدمة.');await loadAreasAndFares();
+}
+async function saveFare(){
+ const pickup=el('pickupArea').value,destination=el('destinationArea').value,fare=Number(el('fare').value);
+ if(!pickup||!destination||pickup===destination||!Number.isFinite(fare)||fare<=0) throw new Error('راجع منطقتي المسار والسعر.');
+ const {error}=await supabase.rpc('admin_upsert_fare_route',{p_pickup_area_id:pickup,p_destination_area_id:destination,p_fare_egp:fare,p_is_active:true});
+ if(error) throw error;el('fare').value='';message('تم حفظ السعر المعتمد.');await loadAreasAndFares();
+}
+el('loginBtn').addEventListener('click',login);
+el('password').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+el('refresh').addEventListener('click',refreshAll);
+el('logout').addEventListener('click',async()=>{if(supabase)await supabase.auth.signOut();location.reload();});
+el('driversBody').addEventListener('click',async e=>{
+ const button=e.target.closest('button[data-review]');if(!button)return;
+ try{await reviewDriver(button.dataset.review,button.dataset.status);}catch(err){message(err.message||String(err),true);}
+});
+el('addArea').addEventListener('click',async()=>{try{await addArea();}catch(err){message(err.message||String(err),true);}});
+el('saveFare').addEventListener('click',async()=>{try{await saveFare();}catch(err){message(err.message||String(err),true);}});
+</script>
+</body></html>
