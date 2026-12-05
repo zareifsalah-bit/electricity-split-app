@@ -8,6 +8,10 @@ on:
       - ".github/workflows/toktok-android.yml"
   workflow_dispatch:
 
+concurrency:
+  group: toktok-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
