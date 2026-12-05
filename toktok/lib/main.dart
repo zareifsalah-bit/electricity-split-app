@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -744,6 +745,8 @@ class DriverHome extends StatefulWidget {
 
 class _DriverHomeState extends State<DriverHome> {
   final repository = RideRepository();
+  final locationService = LocationService();
+  StreamSubscription? locationSubscription;
   bool online = false;
   bool loading = false;
   bool approved = false;
@@ -794,18 +797,47 @@ class _DriverHomeState extends State<DriverHome> {
       return;
     }
     if (!approved || loading) return;
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
     try {
-      await repository.setDriverAvailability(!online);
+      final nextOnline = !online;
+      if (nextOnline) {
+        final position = await locationService.currentPosition();
+        await repository.updateDriverLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+        );
+      }
+      await repository.setDriverAvailability(nextOnline);
+      if (nextOnline) {
+        await locationSubscription?.cancel();
+        locationSubscription = locationService.watchPosition().listen(
+          (position) {
+            repository.updateDriverLocation(
+              latitude: position.latitude,
+              longitude: position.longitude,
+            ).catchError((Object error) {
+              if (mounted) setState(() => errorMessage = error.toString());
+            });
+          },
+          onError: (Object error) {
+            if (mounted) setState(() => errorMessage = error.toString());
+          },
+        );
+      } else {
+        await locationSubscription?.cancel();
+        locationSubscription = null;
+      }
       await _refreshDriverData();
     } catch (error) {
-      if (mounted) {
-        setState(() => errorMessage = error.toString());
-      }
+      if (mounted) setState(() => errorMessage = error.toString());
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
+
 
   Future<void> _acceptRequest(String rideId) async {
     setState(() {
@@ -820,6 +852,12 @@ class _DriverHomeState extends State<DriverHome> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  @override
+  void dispose() {
+    locationSubscription?.cancel();
+    super.dispose();
   }
 
   @override
