@@ -20,6 +20,34 @@ class RideRepository {
     );
   }
 
+  Future<void> completeProfile(String fullName) async {
+    await _client.rpc(
+      'complete_profile',
+      params: {'p_full_name': fullName},
+    );
+  }
+
+  Future<void> applyAsDriver() async {
+    await _client.rpc(
+      'apply_as_driver',
+      params: {
+        'p_vehicle_plate': null,
+        'p_vehicle_color': null,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> currentProfile() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('Authentication required');
+    final row = await _client
+        .from('profiles')
+        .select('id, full_name, phone, role, status')
+        .eq('id', userId)
+        .single();
+    return Map<String, dynamic>.from(row);
+  }
+
   Future<Map<String, dynamic>> quoteRide({
     required String pickupAreaId,
     required String destinationAreaId,
