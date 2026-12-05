@@ -358,13 +358,122 @@ class CustomerHome extends StatefulWidget {
 }
 
 class _CustomerHomeState extends State<CustomerHome> {
-  final destination = TextEditingController();
-  bool showFareNotice = false;
+  final repository = RideRepository();
+  List<Map<String, dynamic>> areas = const [];
+  String? pickupAreaId;
+  String? destinationAreaId;
+  double? quotedFare;
+  bool loading = false;
+  String? errorMessage;
+  String? createdRideId;
 
   @override
-  void dispose() {
-    destination.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    if (ToktokBackend.isConfigured) _loadAreas();
+  }
+
+  Future<void> _loadAreas() async {
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      final result = await repository.serviceAreas();
+      if (!mounted) return;
+      setState(() {
+        areas = result;
+        pickupAreaId ??= result.isNotEmpty ? result.first['id'] as String : null;
+        destinationAreaId ??= result.length > 1 ? result[1]['id'] as String : null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  String areaLabel(String? id) {
+    final area = areas.where((item) => item['id'] == id).firstOrNull;
+    if (area == null) return '';
+    return '${area['name']} - ${area['city']}';
+  }
+
+  Future<void> _getFare() async {
+    if (!ToktokBackend.isConfigured) {
+      setState(() => errorMessage = 'ربط قاعدة البيانات مطلوب لعرض الأجرة المعتمدة.');
+      return;
+    }
+    if (pickupAreaId == null || destinationAreaId == null ||
+        pickupAreaId == destinationAreaId) {
+      setState(() => errorMessage = 'اختر منطقتي الانطلاق والوصول بشكل صحيح.');
+      return;
+    }
+    setState(() {
+      loading = true;
+      errorMessage = null;
+      quotedFare = null;
+      createdRideId = null;
+    });
+    try {
+      final quote = await repository.quoteRide(
+        pickupAreaId: pickupAreaId!,
+        destinationAreaId: destinationAreaId!,
+      );
+      if (!mounted) return;
+      setState(() => quotedFare = (quote['fare_egp'] as num).toDouble());
+    } catch (error) {
+      if (mounted) setState(() => errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _requestRide() async {
+    if (quotedFare == null || pickupAreaId == null || destinationAreaId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تأكيد طلب الرحلة'),
+        content: Text(
+          'من: ${areaLabel(pickupAreaId)}\nإلى: ${areaLabel(destinationAreaId)}\nالأجرة المعتمدة: ${quotedFare!.toStringAsFixed(2)} جنيه',
+          textAlign: TextAlign.right,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('تأكيد الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      final rideId = await repository.requestRide(
+        pickupAreaId: pickupAreaId!,
+        destinationAreaId: destinationAreaId!,
+        pickupLabel: areaLabel(pickupAreaId),
+        destinationLabel: areaLabel(destinationAreaId),
+      );
+      if (!mounted) return;
+      setState(() => createdRideId = rideId);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال طلب الرحلة بنجاح')),
+      );
+    } catch (error) {
+      if (mounted) setState(() => errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   @override
@@ -374,8 +483,9 @@ class _CustomerHomeState extends State<CustomerHome> {
         title: const Text('توكتوك', style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
           IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.account_circle_outlined, size: 28),
+            onPressed: ToktokBackend.isConfigured ? _loadAreas : null,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'تحديث المناطق',
           ),
         ],
       ),
@@ -404,7 +514,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.my_location, size: 16, color: green),
+                        Icon(Icons.location_city_outlined, size: 16, color: green),
                         SizedBox(width: 6),
                         Text('تلا', style: TextStyle(fontWeight: FontWeight.bold)),
                       ],
@@ -420,7 +530,7 @@ class _CustomerHomeState extends State<CustomerHome> {
                   bottom: 18,
                   right: 18,
                   child: Text(
-                    'الخريطة والموقع المباشر قيد الربط',
+                    'الخرائط والموقع المباشر قيد الربط',
                     style: TextStyle(fontSize: 11, color: muted),
                   ),
                 ),
@@ -434,55 +544,115 @@ class _CustomerHomeState extends State<CustomerHome> {
             style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: ink),
           ),
           const SizedBox(height: 14),
-          const LocationTile(
-            icon: Icons.circle,
-            color: green,
-            title: 'نقطة الانطلاق',
-            value: 'موقعي الحالي - تلا (تجريبي)',
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: destination,
-            textAlign: TextAlign.right,
-            decoration: InputDecoration(
-              hintText: 'اكتب وجهتك',
-              prefixIcon: const Icon(Icons.location_on_outlined, color: ink),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            onChanged: (_) => setState(() => showFareNotice = false),
-          ),
-          const SizedBox(height: 14),
-          if (showFareNotice)
+          if (!ToktokBackend.isConfigured)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: const Text(
-                'سيظهر السعر المعتمد من الإدارة هنا بعد ربط قاعدة البيانات. لا يتم تأكيد أي أجرة تقديرية الآن.',
+                'اختيار المناطق وعرض الأجرة وطلب الرحلة ستعمل بعد ربط قاعدة بيانات توكتوك وإضافة المناطق والأسعار المعتمدة.',
                 textAlign: TextAlign.right,
-                style: TextStyle(color: ink, height: 1.5),
+                style: TextStyle(color: muted, height: 1.5),
+              ),
+            )
+          else ...[
+            DropdownButtonFormField<String>(
+              value: pickupAreaId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'منطقة الانطلاق',
+                prefixIcon: const Icon(Icons.trip_origin, color: green),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              items: areas.map((area) {
+                final id = area['id'] as String;
+                return DropdownMenuItem(
+                  value: id,
+                  child: Text('${area['name']} - ${area['city']}'),
+                );
+              }).toList(),
+              onChanged: loading ? null : (value) => setState(() {
+                pickupAreaId = value;
+                quotedFare = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: destinationAreaId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'الوجهة',
+                prefixIcon: const Icon(Icons.location_on_outlined, color: ink),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              items: areas.map((area) {
+                final id = area['id'] as String;
+                return DropdownMenuItem(
+                  value: id,
+                  child: Text('${area['name']} - ${area['city']}'),
+                );
+              }).toList(),
+              onChanged: loading ? null : (value) => setState(() {
+                destinationAreaId = value;
+                quotedFare = null;
+              }),
+            ),
+          ],
+          if (errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(errorMessage!, textAlign: TextAlign.right,
+                style: const TextStyle(color: Colors.red)),
+          ],
+          if (quotedFare != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('الأجرة المعتمدة', textAlign: TextAlign.right,
+                      style: TextStyle(color: muted)),
+                  const SizedBox(height: 6),
+                  Text('${quotedFare!.toStringAsFixed(2)} جنيه',
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: ink)),
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    text: 'تأكيد وطلب توكتوك',
+                    icon: Icons.electric_rickshaw,
+                    onPressed: loading ? null : _requestRide,
+                  ),
+                ],
               ),
             ),
+          ],
+          if (createdRideId != null) ...[
+            const SizedBox(height: 10),
+            Text('رقم الرحلة: $createdRideId',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: green, fontSize: 12)),
+          ],
           const SizedBox(height: 14),
           PrimaryButton(
-            text: 'اعرض الأجرة',
+            text: loading ? 'جارٍ التحميل...' : 'اعرض الأجرة',
             icon: Icons.arrow_back_rounded,
-            onPressed: () {
-              if (destination.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('اكتب وجهتك أولًا')),
-                );
-                return;
-              }
-              setState(() => showFareNotice = true);
-            },
+            onPressed: loading || areas.isEmpty ? null : _getFare,
           ),
           const SizedBox(height: 10),
           const Text(
