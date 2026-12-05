@@ -12,7 +12,7 @@ dependencies:
   supabase_flutter: ^2.18.3
   geolocator: ^14.1.2
   google_maps_flutter: ^2.20.1
-  file_picker: ^8.3.7
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:
