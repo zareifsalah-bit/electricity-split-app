@@ -254,7 +254,11 @@ using (
 
 -- No client-side INSERT/UPDATE/DELETE policies are intentionally created.
 -- All writes must go through trusted functions or a protected admin service.
+-- PostgreSQL grants EXECUTE to PUBLIC by default; explicitly narrow these RPCs.
 revoke execute on function public.handle_new_auth_user() from public, anon, authenticated;
+revoke execute on function public.apply_as_driver(text, text) from public, anon;
+revoke execute on function public.quote_ride(uuid, uuid) from public, anon;
+revoke execute on function public.request_ride(uuid, uuid, text, text, double precision, double precision, double precision, double precision) from public, anon;
 grant execute on function public.apply_as_driver(text, text) to authenticated;
 grant execute on function public.quote_ride(uuid, uuid) to authenticated;
 grant execute on function public.request_ride(uuid, uuid, text, text, double precision, double precision, double precision, double precision) to authenticated;
