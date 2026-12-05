@@ -63,7 +63,7 @@ void main() {
     expect(find.text('رايح فين؟'), findsOneWidget);
     await tester.tap(find.text('الرحلات'));
     await tester.pumpAndSettle();
-    expect(find.text('رحلاتي'), findsOneWidget);
+    expect(find.text('رحلاتي'), findsNWidgets(2));
     expect(find.textContaining('سجل الرحلات سيظهر هنا'), findsOneWidget);
   });
   testWidgets('driver preview toggles local availability state', (tester) async {
