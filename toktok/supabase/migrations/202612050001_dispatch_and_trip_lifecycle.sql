@@ -219,3 +219,52 @@ grant execute on function public.update_driver_location(double precision, double
 grant execute on function public.accept_ride(uuid) to authenticated;
 grant execute on function public.advance_ride(uuid, public.ride_status) to authenticated;
 grant execute on function public.submit_ride_rating(uuid, integer, text) to authenticated;
+
+-- Drivers discover only unassigned requests while approved and online.
+-- The client can poll this small RPC until realtime dispatch is configured.
+create or replace function public.list_available_rides()
+returns table (
+  ride_id uuid,
+  pickup_label text,
+  pickup_lat double precision,
+  pickup_lng double precision,
+  destination_label text,
+  destination_lat double precision,
+  destination_lng double precision,
+  fare_egp numeric,
+  requested_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null or not exists (
+    select 1
+      from public.drivers d
+      join public.profiles p on p.id = d.profile_id
+     where d.profile_id = v_user_id
+       and d.approval_status = 'approved'
+       and d.availability = 'online'
+       and p.role = 'driver' and p.status = 'active'
+  ) then
+    raise exception 'Approved online driver required';
+  end if;
+
+  return query
+    select r.id, r.pickup_label, r.pickup_lat, r.pickup_lng,
+           r.destination_label, r.destination_lat, r.destination_lng,
+           r.fare_egp, r.requested_at
+      from public.rides r
+     where r.driver_id is null
+       and r.status in ('requested','searching')
+     order by r.requested_at asc
+     limit 30;
+end;
+$$;
+
+revoke execute on function public.list_available_rides() from public, anon;
+grant execute on function public.list_available_rides() to authenticated;
