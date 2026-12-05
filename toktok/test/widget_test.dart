@@ -22,7 +22,7 @@ void main() {
     expect(find.text('تسجيل العميل'), findsOneWidget);
     expect(find.text('الاسم بالكامل'), findsOneWidget);
     expect(find.text('رقم الموبايل المصري'), findsOneWidget);
-    expect(find.text('متابعة والتحقق من الرقم'), findsOneWidget);
+    expect(find.text('إرسال رمز التحقق'), findsOneWidget);
   });
 
   testWidgets('driver entry opens driver registration', (tester) async {
@@ -48,8 +48,8 @@ void main() {
     await tester.tap(find.text('متابعة والتحقق من الرقم'));
     await tester.pumpAndSettle();
 
-    expect(find.text('التحقق بالرسالة النصية'), findsOneWidget);
-    expect(find.textContaining('إرسال رمز التحقق SMS لم يُفعّل بعد'), findsOneWidget);
+    expect(find.text('التسجيل الفعلي يحتاج ربط خادم توكتوك أولًا. يمكنك استعراض الواجهة التجريبية.'), findsOneWidget);
+    expect(find.text('رمز التحقق SMS'), findsNothing);
   });
   testWidgets('customer preview opens and bottom navigation destinations respond',
       (tester) async {
