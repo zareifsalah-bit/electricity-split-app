@@ -20,6 +20,7 @@ Apply these files in order using the Supabase SQL Editor or reviewed migrations:
 4. `toktok/supabase/migrations/202612050002_admin_operations.sql`
 5. `toktok/supabase/migrations/202612050003_profile_completion.sql`
 6. `toktok/supabase/migrations/202612050004_admin_audit_read.sql`
+7. `toktok/supabase/migrations/202612050005_driver_location_freshness.sql`
 
 Review the SQL against the target project before applying it. The migration is source code in GitHub; it has not been applied to a live database by this repository workflow.
 
