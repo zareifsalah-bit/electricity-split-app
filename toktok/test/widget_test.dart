@@ -30,8 +30,14 @@ void main() {
     expect(find.text('رقم الموبايل المصري'), findsOneWidget);
     expect(find.text('مستندات السائق (كلها إلزامية)'), findsOneWidget);
     expect(find.text('بطاقة الرقم القومي — الوجه الأمامي'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('بطاقة الرقم القومي — الوجه الخلفي'), 250,
+      scrollable: find.byType(Scrollable).first);
     expect(find.text('بطاقة الرقم القومي — الوجه الخلفي'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('فيش وتشبيه جنائي'), 250,
+      scrollable: find.byType(Scrollable).first);
     expect(find.text('فيش وتشبيه جنائي'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('إثبات رسمي أن خط الموبايل مسجل باسمك'), 250,
+      scrollable: find.byType(Scrollable).first);
     expect(find.text('إثبات رسمي أن خط الموبايل مسجل باسمك'), findsOneWidget);
   });
 }
