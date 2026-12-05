@@ -522,7 +522,7 @@ class _DriverHomeState extends State<DriverHome> {
   }
 
   Future<void> _refreshDriverData() async {
-    if (!backendConnected || loading) return;
+    if (!backendConnected) return;
     setState(() {
       loading = true;
       errorMessage = null;
