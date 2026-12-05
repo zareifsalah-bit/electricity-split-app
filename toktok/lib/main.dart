@@ -394,8 +394,9 @@ class _CustomerHomeState extends State<CustomerHome> {
   }
 
   String areaLabel(String? id) {
-    final area = areas.where((item) => item['id'] == id).firstOrNull;
-    if (area == null) return '';
+    final matches = areas.where((item) => item['id'] == id);
+    if (matches.isEmpty) return '';
+    final area = matches.first;
     return '${area['name']} - ${area['city']}';
   }
 
