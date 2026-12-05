@@ -418,7 +418,7 @@ class _DriverDocumentPicker extends StatelessWidget {
   final ValueChanged<PlatformFile> onPicked;
   const _DriverDocumentPicker({required this.title, required this.file, required this.onPicked});
 
-  Future<void> _pick() async {
+  Future<void> _pick(BuildContext context) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
@@ -448,7 +448,7 @@ class _DriverDocumentPicker extends StatelessWidget {
         Text(file?.name ?? 'لم يتم اختيار ملف', textAlign: TextAlign.right,
           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11)),
       ])),
-      TextButton(onPressed: _pick, child: Text(file == null ? 'اختيار' : 'تغيير')),
+      TextButton(onPressed: () => _pick(context), child: Text(file == null ? 'اختيار' : 'تغيير')),
     ]),
   );
 }
