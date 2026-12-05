@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'toktok_backend.dart';
@@ -20,11 +21,40 @@ class RideRepository {
     );
   }
 
-  Future<void> completeProfile(String fullName) async {
+  Future<void> completeProfile(String fullName, {String? email}) async {
     await _client.rpc(
       'complete_profile',
-      params: {'p_full_name': fullName},
+      params: {'p_full_name': fullName, 'p_email': email},
     );
+  }
+
+  Future<void> uploadDriverDocuments(Map<String, ({String fileName, Uint8List bytes})> documents) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('Authentication required');
+    const required = ['national_id_front', 'national_id_back', 'criminal_record', 'phone_ownership'];
+    if (required.any((key) => !documents.containsKey(key))) {
+      throw StateError('All driver verification documents are required');
+    }
+    final paths = <String, String>{};
+    for (final type in required) {
+      final file = documents[type]!;
+      final extension = file.fileName.split('.').last.toLowerCase();
+      final contentType = extension == 'pdf' ? 'application/pdf' : (extension == 'png' ? 'image/png' : 'image/jpeg');
+      final path = '$userId/$type-${DateTime.now().microsecondsSinceEpoch}.$extension';
+      await _client.storage.from('driver-verification-documents').uploadBinary(
+        path, file.bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      paths[type] = path;
+    }
+    await _client.from('driver_verification_documents').upsert({
+      'driver_id': userId,
+      'national_id_front_path': paths['national_id_front'],
+      'national_id_back_path': paths['national_id_back'],
+      'criminal_record_path': paths['criminal_record'],
+      'phone_ownership_path': paths['phone_ownership'],
+      'review_status': 'pending',
+    });
   }
 
   Future<void> applyAsDriver() async {
