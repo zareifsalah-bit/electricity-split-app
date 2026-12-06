@@ -2,12 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forera/main.dart';
 
 void main() {
-  testWidgets('renders free-form errand request form', (tester) async {
+  testWidgets('shows separate customer and courier entry choices', (tester) async {
     await tester.pumpWidget(const ForeraApp());
-    expect(find.text('فوريرا'), findsOneWidget);
-    expect(find.text('اطلب أي حاجة..'), findsOneWidget);
+    expect(find.text('FORERA | فوريرا'), findsOneWidget);
+    expect(find.text('الدخول كعميل'), findsOneWidget);
+    expect(find.text('التسجيل / الدخول كمندوب'), findsOneWidget);
+    await tester.tap(find.text('الدخول كعميل'));
+    await tester.pumpAndSettle();
     expect(find.text('اكتب طلبك بالتفصيل'), findsOneWidget);
-    expect(find.text('اطلب مندوب'), findsOneWidget);
-    expect(find.text('رحلة الطلب'), findsOneWidget);
+  });
+
+  testWidgets('courier option opens courier work area', (tester) async {
+    await tester.pumpWidget(const ForeraApp());
+    await tester.tap(find.text('التسجيل / الدخول كمندوب'));
+    await tester.pumpAndSettle();
+    expect(find.text('الطلبات المتاحة'), findsOneWidget);
+    expect(find.text('قبول الطلب'), findsOneWidget);
   });
 }
