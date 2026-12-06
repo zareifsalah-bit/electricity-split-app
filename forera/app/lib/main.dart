@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const orange = Color(0xFFFF6A2B);
@@ -55,14 +56,48 @@ class AuthScreen extends StatefulWidget {
   @override State<AuthScreen> createState() => _AuthScreenState();
 }
 class _AuthScreenState extends State<AuthScreen> {
-  bool login = false, waitingForOtp = false, busy = false;
+  bool login = false, waitingForOtp = false, busy = false, phoneMatchesId = false;
+  PlatformFile? idFrontFile, idBackFile, criminalRecordFile;
   final name = TextEditingController(), phone = TextEditingController(), email = TextEditingController(), password = TextEditingController(), nationalId = TextEditingController(), otp = TextEditingController();
   @override void dispose(){name.dispose();phone.dispose();email.dispose();password.dispose();nationalId.dispose();otp.dispose();super.dispose();}
+
+  Future<void> pickDocument(String kind) async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['jpg','jpeg','png','pdf'], withData: true);
+    if (result == null || result.files.single.bytes == null) return;
+    setState(() {
+      final file = result.files.single;
+      if (kind == 'id_front') idFrontFile = file;
+      if (kind == 'id_back') idBackFile = file;
+      if (kind == 'criminal_record') criminalRecordFile = file;
+    });
+  }
+
+  Future<void> uploadCourierDocuments() async {
+    if (widget.role != 'courier') return;
+    final docs = <String,PlatformFile>{
+      'national_id_front': idFrontFile!,
+      'national_id_back': idBackFile!,
+      'criminal_record': criminalRecordFile!,
+    };
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser!.id;
+    for (final entry in docs.entries) {
+      final file = entry.value;
+      final extension = (file.extension ?? 'bin').toLowerCase();
+      final path = '$userId/${entry.key}_${DateTime.now().microsecondsSinceEpoch}.$extension';
+      await client.storage.from('courier-verification').uploadBinary(
+        path, file.bytes!, fileOptions: FileOptions(contentType: file.mimeType ?? 'application/octet-stream'),
+      );
+      await client.from('courier_documents').insert({
+        'courier_id': userId, 'document_type': entry.key, 'storage_path': path,
+      });
+    }
+  }
 
   Future<void> submit() async {
     if (!supabaseReady) { showMessage('الخدمة غير مفعلة بعد. يلزم إعداد مشروع Supabase أولاً.'); return; }
     if (busy) return;
-    if (phone.text.trim().isEmpty || password.text.isEmpty || (!login && name.text.trim().isEmpty) || (widget.role=='courier' && !login && nationalId.text.trim().length < 10)) {
+    if (phone.text.trim().isEmpty || password.text.isEmpty || (!login && name.text.trim().isEmpty) || (widget.role=='courier' && !login && (nationalId.text.trim().length != 14 || !phoneMatchesId || idFrontFile == null || idBackFile == null || criminalRecordFile == null))) {
       showMessage('يرجى استكمال البيانات المطلوبة'); return;
     }
     setState(()=>busy=true);
@@ -70,6 +105,7 @@ class _AuthScreenState extends State<AuthScreen> {
       final auth = Supabase.instance.client.auth;
       if (waitingForOtp) {
         await auth.verifyOTP(phone:phone.text.trim(),token:otp.text.trim(),type:OtpType.sms);
+        await uploadCourierDocuments();
         await enterApp();
       } else if (login) {
         await auth.signInWithPassword(phone:phone.text.trim(),password:password.text);
@@ -79,7 +115,7 @@ class _AuthScreenState extends State<AuthScreen> {
           phone:phone.text.trim(), password:password.text,
           data:{'full_name':name.text.trim(),'account_type':widget.role,'email':email.text.trim(),'national_id_last4':widget.role=='courier'?nationalId.text.trim().substring(nationalId.text.trim().length-4):''},
         );
-        if (result.session != null) { await enterApp(); }
+        if (result.session != null) { await uploadCourierDocuments(); await enterApp(); }
         else { setState(()=>waitingForOtp=true); showMessage('أرسلنا رمز تحقق إلى رقم هاتفك. أدخل الرمز لإكمال التسجيل.'); }
       }
     } on AuthException catch(e) { showMessage(e.message); }
@@ -97,6 +133,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if(!mounted)return;
     Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>actualRole=='courier'?const CourierHome():const CustomerHome()));
   }
+  Widget documentPickerRow(String label, PlatformFile? file, VoidCallback onPick) => ListTile(contentPadding:EdgeInsets.zero, title:Text(label,style:const TextStyle(fontSize:14)), subtitle:Text(file?.name ?? 'لم يتم اختيار ملف',maxLines:1,overflow:TextOverflow.ellipsis), trailing:IconButton(onPressed:onPick,icon:const Icon(Icons.upload_file,color:orange)));
   void showMessage(String message){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
   @override Widget build(BuildContext context) {
     final courier=widget.role=='courier';
@@ -112,7 +149,12 @@ class _AuthScreenState extends State<AuthScreen> {
         if(!courier&&!login&&!waitingForOtp) const SizedBox(height:12),
         if(!courier&&!login&&!waitingForOtp) TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:field('البريد الإلكتروني (اختياري)',Icons.email_outlined)),
         if(courier&&!login&&!waitingForOtp) const SizedBox(height:12),
-        if(courier&&!login&&!waitingForOtp) TextField(controller:nationalId,keyboardType:TextInputType.number,maxLength:14,decoration:field('رقم بطاقة الرقم القومي',Icons.badge_outlined)),
+        if(courier&&!login&&!waitingForOtp) TextField(controller:nationalId,keyboardType:TextInputType.number,maxLength:14,decoration:field('رقم بطاقة الرقم القومي (14 رقمًا)',Icons.badge_outlined)),
+        if(courier&&!login&&!waitingForOtp) const SizedBox(height:8),
+        if(courier&&!login&&!waitingForOtp) CheckboxListTile(value:phoneMatchesId,onChanged:(v)=>setState(()=>phoneMatchesId=v??false),contentPadding:EdgeInsets.zero,title:const Text('أقر أن رقم الهاتف مسجل باسمي ومطابق لبيانات هويتي'),controlAffinity:ListTileControlAffinity.leading),
+        if(courier&&!login&&!waitingForOtp) documentPickerRow('صورة بطاقة الرقم القومي — الوجه الأمامي',idFrontFile,()=>pickDocument('id_front')),
+        if(courier&&!login&&!waitingForOtp) documentPickerRow('صورة بطاقة الرقم القومي — الوجه الخلفي',idBackFile,()=>pickDocument('id_back')),
+        if(courier&&!login&&!waitingForOtp) documentPickerRow('صحيفة الحالة الجنائية (فيش وتشبيه)',criminalRecordFile,()=>pickDocument('criminal_record')),
         if(!waitingForOtp) const SizedBox(height:12),
         if(!waitingForOtp) TextField(controller:password,obscureText:true,decoration:field('كلمة المرور',Icons.lock_outline)),
         if(waitingForOtp) TextField(controller:otp,keyboardType:TextInputType.number,maxLength:6,decoration:field('رمز التحقق SMS',Icons.sms_outlined)),
@@ -177,7 +219,7 @@ class _CourierHomeState extends State<CourierHome>{
  @override void initState(){super.initState();loadJobs();}
  @override Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:const Text('واجهة المندوب'),actions:[IconButton(onPressed:()=>Supabase.instance.client.auth.signOut().then((_){if(mounted)Navigator.popUntil(context,(r)=>r.isFirst);}),icon:const Icon(Icons.logout))]),body:ListView(padding:const EdgeInsets.all(20),children:[
  Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:ink,borderRadius:BorderRadius.circular(22)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('أهلاً يا مندوب فوريرا',style:TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.bold)),SizedBox(height:8),Text('فعّل الظهور لتشاهد الطلبات القريبة وتقبل المناسب لك.',style:TextStyle(color:Colors.white70))])),
- SwitchListTile(value:online,title:const Text('متاح لاستقبال الطلبات'),subtitle:const Text('التفعيل للمندوبين المعتمدين فقط'),activeColor:orange,onChanged:toggleOnline),
+ SwitchListTile(value:online,title:const Text('متاح لاستقبال الطلبات'),subtitle:const Text('التفعيل للمندوبين المعتمدين فقط'),activeThumbColor:orange,onChanged:toggleOnline),
  Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('الطلبات المتاحة',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),IconButton(onPressed:loadJobs,icon:const Icon(Icons.refresh))]),
  if(notice!=null)Text(notice!,style:const TextStyle(color:Colors.red)),
  if(!online)const Text('فعّل حالتك لتظهر لك الطلبات المتاحة.',style:TextStyle(color:Colors.black54)),
