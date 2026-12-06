@@ -11,7 +11,7 @@ bool get supabaseReady => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (supabaseReady) {
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
   }
   runApp(const ForeraApp());
 }
@@ -86,7 +86,7 @@ class _AuthScreenState extends State<AuthScreen> {
       final extension = (file.extension ?? 'bin').toLowerCase();
       final path = '$userId/${entry.key}_${DateTime.now().microsecondsSinceEpoch}.$extension';
       await client.storage.from('courier-verification').uploadBinary(
-        path, file.bytes!, fileOptions: FileOptions(contentType: file.mimeType ?? 'application/octet-stream'),
+        path, file.bytes!, fileOptions: FileOptions(contentType: (file.extension?.toLowerCase() == 'pdf' ? 'application/pdf' : file.extension?.toLowerCase() == 'png' ? 'image/png' : 'image/jpeg')),
       );
       await client.from('courier_documents').insert({
         'courier_id': userId, 'document_type': entry.key, 'storage_path': path,
