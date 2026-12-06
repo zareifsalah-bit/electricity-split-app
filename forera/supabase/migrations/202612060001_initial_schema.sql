@@ -104,10 +104,7 @@ with check (customer_id = auth.uid() and courier_id is null and state = 'open' a
 create policy request_read_participants on public.delivery_requests for select to authenticated using (
   customer_id = auth.uid()
   or courier_id = auth.uid()
-  or (state = 'open' and exists (
-    select 1 from public.courier_profiles cp where cp.user_id = auth.uid()
-      and cp.review_state = 'approved' and cp.is_online
-  ))
+  or false
 );
 create policy request_events_read_participants on public.request_events for select to authenticated using (
   exists (select 1 from public.delivery_requests r where r.id = request_id
@@ -184,14 +181,47 @@ begin
   values(new.id,
     coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'),''),'New user'),
     coalesce(nullif(trim(new.phone),''), 'pending-' || new.id::text),
-    new.email, v_role)
+    coalesce(new.email, nullif(new.raw_user_meta_data ->> 'email','')), v_role)
   on conflict (id) do nothing;
   if v_role = 'courier' then
     insert into public.courier_profiles(user_id,review_state,is_online)
-    values(new.id,'pending',false)
+    values(new.id,'pending',false,nullif(new.raw_user_meta_data ->> 'national_id_last4',''))
     on conflict (user_id) do nothing;
   end if;
   return new;
 end; $$;
 create trigger on_auth_user_created after insert on auth.users
 for each row execute function public.handle_new_auth_user();
+
+-- Couriers discover open jobs through a restricted RPC, not direct table reads.
+-- This keeps the customer's exact drop-off address hidden until a job is accepted.
+create function public.list_open_requests()
+returns table(id uuid, description text, preferred_source text, zone_name text)
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.courier_profiles
+    where user_id = auth.uid() and review_state = 'approved' and is_online) then
+    raise exception 'Courier is not approved and online';
+  end if;
+  return query
+    select r.id,r.description,r.preferred_source,z.name
+    from public.delivery_requests r
+    left join public.delivery_zones z on z.id=r.zone_id
+    where r.state='open' and r.courier_id is null
+    order by r.created_at asc;
+end; $$;
+
+create function public.set_courier_online(p_online boolean)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  update public.courier_profiles
+    set is_online=p_online
+    where user_id=auth.uid() and review_state='approved';
+  if not found then raise exception 'Courier account is not approved'; end if;
+  return true;
+end; $$;
+
+revoke all on function public.list_open_requests() from public;
+revoke all on function public.set_courier_online(boolean) from public;
+grant execute on function public.list_open_requests() to authenticated;
+grant execute on function public.set_courier_online(boolean) to authenticated;
