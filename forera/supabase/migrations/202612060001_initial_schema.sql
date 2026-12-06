@@ -225,3 +225,33 @@ revoke all on function public.list_open_requests() from public;
 revoke all on function public.set_courier_online(boolean) from public;
 grant execute on function public.list_open_requests() to authenticated;
 grant execute on function public.set_courier_online(boolean) to authenticated;
+
+-- Private courier verification documents. Only the owning courier can upload/read them;
+-- review access is reserved for trusted server-side admin tooling.
+create table public.courier_documents (
+  id uuid primary key default gen_random_uuid(),
+  courier_id uuid not null references public.profiles(id) on delete cascade,
+  document_type text not null check (document_type in ('national_id_front','national_id_back','criminal_record')),
+  storage_path text not null unique,
+  created_at timestamptz not null default now(),
+  unique(courier_id, document_type)
+);
+alter table public.courier_documents enable row level security;
+create policy courier_documents_read_self on public.courier_documents
+  for select to authenticated using (courier_id=auth.uid());
+create policy courier_documents_insert_self on public.courier_documents
+  for insert to authenticated with check (courier_id=auth.uid());
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('courier-verification','courier-verification',false,10485760,
+  array['image/jpeg','image/png','application/pdf'])
+on conflict(id) do nothing;
+
+create policy courier_docs_upload_own on storage.objects
+  for insert to authenticated with check (
+    bucket_id='courier-verification' and (storage.foldername(name))[1]=auth.uid()::text
+  );
+create policy courier_docs_read_own on storage.objects
+  for select to authenticated using (
+    bucket_id='courier-verification' and (storage.foldername(name))[1]=auth.uid()::text
+  );
