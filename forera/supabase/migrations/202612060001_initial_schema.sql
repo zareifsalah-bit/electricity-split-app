@@ -255,3 +255,12 @@ create policy courier_docs_read_own on storage.objects
   for select to authenticated using (
     bucket_id='courier-verification' and (storage.foldername(name))[1]=auth.uid()::text
   );
+
+-- Explicit SQL privileges complement row-level security policies.
+grant select, update on public.profiles to authenticated;
+grant select on public.courier_profiles to authenticated;
+grant select on public.delivery_zones to authenticated;
+grant select, insert on public.delivery_requests to authenticated;
+grant select on public.request_events to authenticated;
+grant select on public.request_receipts to authenticated;
+grant select, insert on public.courier_documents to authenticated;
