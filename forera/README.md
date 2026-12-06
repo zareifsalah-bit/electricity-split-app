@@ -1,33 +1,22 @@
 # FORERA | فوريرا
 
-A fresh order-delivery platform foundation. This project is isolated under `forera/` and does not alter the Electricity Split or TokTok projects.
+Request-based errands and delivery: the customer writes what they need in free text; an available courier accepts, purchases or collects it, and delivers it. This is not a product-catalog marketplace.
 
-## Product surfaces
-- Customer mobile app (Flutter)
-- Courier mobile app (Flutter)
-- Merchant portal
-- Operations/admin dashboard
-- Backend API + PostgreSQL
+## MVP roles
+- Customer: submit a lawful request, set destination and spending cap, follow progress, review receipt and final breakdown.
+- Courier: view nearby open requests, accept one, buy/collect, upload receipt, deliver and confirm.
+- Admin/support: approve couriers, moderate prohibited requests, set service fees/zones, resolve disputes and audit activity.
 
-## MVP sequence
-1. Brand and customer home / category browsing
-2. Cart, address and checkout
-3. Merchant order acceptance and preparation
-4. Courier assignment, pickup and delivery
-5. Admin operations, service zones and pricing
-6. Payments, refunds, reporting and audit
+## Suggested stack
+- Flutter Android-first, Arabic RTL
+- Supabase Auth, PostgreSQL, private Storage, Realtime
+- Edge Functions/RPC for request creation, assignment, price/fee calculation and state transitions
 
-## Proposed stack
-- Flutter (Android first; iOS-ready)
-- Supabase Auth + PostgreSQL + private Storage + Realtime
-- Edge Functions for trusted server-side workflows
-- Maps provider abstraction (key configured privately)
+## Cost clarity
+Show merchandise spend separately from the service/delivery fee. Use a customer-authorized purchase cap, receipt evidence, and a clear approval flow if the basket exceeds the cap. Never let the client app authoritatively set final totals.
 
-## Safety and privacy
-Never commit service-role keys, SMS credentials, payment secrets, or customer personal documents. Configure secrets through GitHub Actions/Supabase secure settings. Use least-privilege RLS and private buckets.
-
-## Brand direction
-FORERA / فوريرا — warm orange accent, deep ink, off-white surfaces; modern, clean, Arabic RTL first.
+## Safety
+Reject illegal, restricted, age-controlled, dangerous, or otherwise prohibited goods. Keep courier identity documents private; require admin review. Never commit service-role keys or credentials.
 
 ## Status
-Foundation branch only. No live Supabase project, payment provider, SMS provider, or production deployment is connected yet.
+Foundation branch only; no Supabase project, payment rails, maps, OTP, or production deployment connected. Prototype screens are not yet live ordering.
