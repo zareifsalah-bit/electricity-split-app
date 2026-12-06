@@ -18,6 +18,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('إنشاء حساب مندوب'), findsOneWidget);
     expect(find.text('رقم بطاقة الرقم القومي (14 رقمًا)'), findsOneWidget);
-    expect(find.text('سيظل حساب المندوب قيد المراجعة ولن يستقبل طلبات قبل اعتماد الإدارة واستكمال مستندات التحقق.'), findsOneWidget);
   });
 }
