@@ -171,3 +171,27 @@ grant execute on function public.courier_update_request(uuid,public.request_stat
 -- Intentionally no client policies to approve couriers, set fees/totals, assign jobs manually,
 -- modify trusted statuses, or write receipt records. Complete these through trusted server functions.
 -- Create private Storage buckets for courier documents and receipts separately before production.
+
+-- Create a customer or pending courier profile after Supabase Auth signup.
+-- The signup metadata can request courier status, but cannot grant approval or admin privileges.
+create function public.handle_new_auth_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_role public.account_role;
+begin
+  v_role := case when new.raw_user_meta_data ->> 'account_type' = 'courier'
+    then 'courier'::public.account_role else 'customer'::public.account_role end;
+  insert into public.profiles(id,full_name,phone,email,role)
+  values(new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'),''),'New user'),
+    coalesce(nullif(trim(new.phone),''), 'pending-' || new.id::text),
+    new.email, v_role)
+  on conflict (id) do nothing;
+  if v_role = 'courier' then
+    insert into public.courier_profiles(user_id,review_state,is_online)
+    values(new.id,'pending',false)
+    on conflict (user_id) do nothing;
+  end if;
+  return new;
+end; $$;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute function public.handle_new_auth_user();
