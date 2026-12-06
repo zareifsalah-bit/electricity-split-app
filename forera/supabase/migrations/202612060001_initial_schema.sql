@@ -1,161 +1,173 @@
--- FORERA initial Supabase schema. Apply only to a dedicated FORERA Supabase project.
+-- FORERA request-based errands schema. Apply only to a dedicated FORERA Supabase project.
 create extension if not exists pgcrypto;
 
-create type public.account_role as enum ('customer','merchant','courier','admin');
-create type public.review_state as enum ('pending','approved','rejected','suspended');
-create type public.order_state as enum ('placed','accepted','preparing','ready_for_pickup','assigned','picked_up','delivered','cancelled');
+create type public.account_role as enum ('customer','courier','admin');
+create type public.request_state as enum ('open','accepted','shopping','picked_up','on_the_way','delivered','cancelled');
+create type public.courier_review_state as enum ('pending','approved','rejected','suspended');
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  full_name text not null default '',
-  phone text unique,
+  full_name text not null,
+  phone text not null unique,
   email text,
   role public.account_role not null default 'customer',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+-- Prevent clients from changing their own role, even if they can update profile fields.
+create function public.prevent_profile_role_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.role <> old.role and coalesce(auth.role(),'') <> 'service_role' then
+    raise exception 'Changing account role is not allowed';
+  end if;
+  return new;
+end; $$;
+create trigger profiles_role_guard before update on public.profiles
+for each row execute function public.prevent_profile_role_change();
+
+create table public.courier_profiles (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  review_state public.courier_review_state not null default 'pending',
+  is_online boolean not null default false,
+  national_id_last4 text,
+  created_at timestamptz not null default now()
+);
+
 create table public.delivery_zones (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  delivery_fee numeric(10,2) not null check (delivery_fee >= 0),
-  minimum_order numeric(10,2) not null default 0 check (minimum_order >= 0),
-  active boolean not null default false,
-  created_at timestamptz not null default now()
+  service_fee numeric(10,2) not null check (service_fee >= 0),
+  active boolean not null default false
 );
 
-create table public.customer_addresses (
-  id uuid primary key default gen_random_uuid(),
-  customer_id uuid not null references public.profiles(id) on delete cascade,
-  zone_id uuid not null references public.delivery_zones(id),
-  label text not null default 'المنزل',
-  address_text text not null,
-  latitude double precision,
-  longitude double precision,
-  delivery_notes text,
-  created_at timestamptz not null default now()
-);
-
-create table public.merchants (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.profiles(id),
-  name text not null,
-  description text,
-  phone text not null,
-  zone_id uuid not null references public.delivery_zones(id),
-  status public.review_state not null default 'pending',
-  is_open boolean not null default false,
-  created_at timestamptz not null default now()
-);
-
-create table public.categories (
-  id uuid primary key default gen_random_uuid(),
-  name_ar text not null,
-  icon_key text,
-  sort_order int not null default 0,
-  active boolean not null default true
-);
-
-create table public.products (
-  id uuid primary key default gen_random_uuid(),
-  merchant_id uuid not null references public.merchants(id) on delete cascade,
-  category_id uuid references public.categories(id),
-  name_ar text not null,
-  description text,
-  price numeric(10,2) not null check (price >= 0),
-  image_path text,
-  available boolean not null default true,
-  created_at timestamptz not null default now()
-);
-
-create table public.courier_profiles (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null unique references public.profiles(id),
-  zone_id uuid not null references public.delivery_zones(id),
-  status public.review_state not null default 'pending',
-  online boolean not null default false,
-  created_at timestamptz not null default now()
-);
-
-create table public.orders (
+create table public.delivery_requests (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references public.profiles(id),
-  merchant_id uuid not null references public.merchants(id),
-  address_id uuid not null references public.customer_addresses(id),
-  courier_id uuid references public.courier_profiles(id),
-  state public.order_state not null default 'placed',
-  subtotal numeric(10,2) not null check (subtotal >= 0),
-  delivery_fee numeric(10,2) not null check (delivery_fee >= 0),
-  total numeric(10,2) not null check (total = subtotal + delivery_fee),
-  payment_method text not null default 'cash' check (payment_method in ('cash')),
-  customer_note text,
+  courier_id uuid references public.profiles(id),
+  description text not null check (char_length(trim(description)) between 5 and 2000),
+  preferred_source text,
+  dropoff_address text not null,
+  dropoff_lat double precision,
+  dropoff_lng double precision,
+  zone_id uuid references public.delivery_zones(id),
+  authorized_spend_cap numeric(10,2) check (authorized_spend_cap is null or authorized_spend_cap >= 0),
+  goods_actual numeric(10,2) check (goods_actual is null or goods_actual >= 0),
+  service_fee numeric(10,2) not null default 0 check (service_fee >= 0),
+  state public.request_state not null default 'open',
   created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  delivered_at timestamptz,
   updated_at timestamptz not null default now()
 );
 
-create table public.order_items (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders(id) on delete cascade,
-  product_id uuid references public.products(id) on delete set null,
-  product_name_snapshot text not null,
-  unit_price_snapshot numeric(10,2) not null check (unit_price_snapshot >= 0),
-  quantity int not null check (quantity between 1 and 99),
-  line_total numeric(10,2) generated always as (unit_price_snapshot * quantity) stored
-);
-
-create table public.order_events (
+create table public.request_events (
   id bigint generated always as identity primary key,
-  order_id uuid not null references public.orders(id) on delete cascade,
+  request_id uuid not null references public.delivery_requests(id) on delete cascade,
   actor_id uuid references public.profiles(id),
-  from_state public.order_state,
-  to_state public.order_state not null,
+  from_state public.request_state,
+  to_state public.request_state not null,
   note text,
   created_at timestamptz not null default now()
 );
 
-create index orders_customer_created_idx on public.orders(customer_id, created_at desc);
-create index orders_merchant_state_idx on public.orders(merchant_id, state, created_at desc);
-create index products_merchant_available_idx on public.products(merchant_id, available);
+create table public.request_receipts (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.delivery_requests(id) on delete cascade,
+  uploaded_by uuid not null references public.profiles(id),
+  storage_path text not null unique,
+  amount numeric(10,2) not null check (amount >= 0),
+  created_at timestamptz not null default now()
+);
+
+create index requests_open_created_idx on public.delivery_requests(state, created_at desc) where state = 'open';
+create index requests_customer_created_idx on public.delivery_requests(customer_id, created_at desc);
+create index requests_courier_state_idx on public.delivery_requests(courier_id, state, created_at desc);
 
 alter table public.profiles enable row level security;
-alter table public.delivery_zones enable row level security;
-alter table public.customer_addresses enable row level security;
-alter table public.merchants enable row level security;
-alter table public.categories enable row level security;
-alter table public.products enable row level security;
 alter table public.courier_profiles enable row level security;
-alter table public.orders enable row level security;
-alter table public.order_items enable row level security;
-alter table public.order_events enable row level security;
+alter table public.delivery_zones enable row level security;
+alter table public.delivery_requests enable row level security;
+alter table public.request_events enable row level security;
+alter table public.request_receipts enable row level security;
 
--- Profiles: users can read/update only their own profile. Role is intentionally not client-updatable.
 create policy profile_read_self on public.profiles for select to authenticated using (id = auth.uid());
 create policy profile_update_self on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
-create policy zones_read_active on public.delivery_zones for select to anon, authenticated using (active);
-create policy address_owner_all on public.customer_addresses for all to authenticated using (customer_id = auth.uid()) with check (customer_id = auth.uid());
-create policy merchant_public_approved on public.merchants for select to anon, authenticated using (status = 'approved');
-create policy categories_read_active on public.categories for select to anon, authenticated using (active);
-create policy products_read_available_approved on public.products for select to anon, authenticated using (available and exists (select 1 from public.merchants m where m.id = merchant_id and m.status = 'approved' and m.is_open));
-create policy courier_read_own on public.courier_profiles for select to authenticated using (user_id = auth.uid());
-create policy orders_read_participant on public.orders for select to authenticated using (
- customer_id = auth.uid()
- or exists (select 1 from public.merchants m where m.id = merchant_id and m.owner_id = auth.uid())
- or exists (select 1 from public.courier_profiles c where c.id = courier_id and c.user_id = auth.uid())
+create policy courier_profile_read_self on public.courier_profiles for select to authenticated using (user_id = auth.uid());
+create policy zones_read_active on public.delivery_zones for select to authenticated using (active);
+
+-- Customers can create requests only for themselves. No direct client update/delete is granted.
+create policy customer_create_request on public.delivery_requests for insert to authenticated
+with check (customer_id = auth.uid() and courier_id is null and state = 'open' and goods_actual is null and service_fee = 0);
+-- Customers see their requests; approved couriers see open requests and their assigned jobs.
+create policy request_read_participants on public.delivery_requests for select to authenticated using (
+  customer_id = auth.uid()
+  or courier_id = auth.uid()
+  or (state = 'open' and exists (
+    select 1 from public.courier_profiles cp where cp.user_id = auth.uid()
+      and cp.review_state = 'approved' and cp.is_online
+  ))
 );
-create policy order_items_read_participant on public.order_items for select to authenticated using (
- exists (select 1 from public.orders o where o.id = order_id and (
-  o.customer_id = auth.uid()
-  or exists (select 1 from public.merchants m where m.id = o.merchant_id and m.owner_id = auth.uid())
-  or exists (select 1 from public.courier_profiles c where c.id = o.courier_id and c.user_id = auth.uid())
- ))
+create policy request_events_read_participants on public.request_events for select to authenticated using (
+  exists (select 1 from public.delivery_requests r where r.id = request_id
+    and (r.customer_id = auth.uid() or r.courier_id = auth.uid()))
 );
-create policy order_events_read_participant on public.order_events for select to authenticated using (
- exists (select 1 from public.orders o where o.id = order_id and (
-  o.customer_id = auth.uid()
-  or exists (select 1 from public.merchants m where m.id = o.merchant_id and m.owner_id = auth.uid())
-  or exists (select 1 from public.courier_profiles c where c.id = o.courier_id and c.user_id = auth.uid())
- ))
+create policy receipts_read_participants on public.request_receipts for select to authenticated using (
+  exists (select 1 from public.delivery_requests r where r.id = request_id
+    and (r.customer_id = auth.uid() or r.courier_id = auth.uid()))
 );
 
--- Intentionally no direct client INSERT/UPDATE policies for orders, items, events, merchant approval,
--- courier approval, role, or prices. Implement trusted checkout and transition RPCs before live ordering.
+-- Atomic claim: only one approved, online courier can win a given open request.
+create function public.accept_delivery_request(p_request_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_courier uuid := auth.uid(); v_count integer;
+begin
+  if v_courier is null then raise exception 'Authentication required'; end if;
+  if not exists (select 1 from public.courier_profiles
+    where user_id = v_courier and review_state = 'approved' and is_online) then
+    raise exception 'Courier is not approved and online';
+  end if;
+  update public.delivery_requests
+    set courier_id = v_courier, state = 'accepted',
+        accepted_at = now(), updated_at = now()
+    where id = p_request_id and state = 'open' and courier_id is null;
+  get diagnostics v_count = row_count;
+  if v_count = 1 then
+    insert into public.request_events(request_id,actor_id,from_state,to_state)
+    values(p_request_id,v_courier,'open','accepted');
+    return true;
+  end if;
+  return false;
+end; $$;
+
+-- Courier-only state transitions; amount is accepted only with the purchasing receipt step.
+create function public.courier_update_request(p_request_id uuid, p_next_state public.request_state, p_note text default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_old public.request_state; v_courier uuid := auth.uid();
+begin
+  select state into v_old from public.delivery_requests
+    where id = p_request_id and courier_id = v_courier for update;
+  if not found then raise exception 'Assigned request not found'; end if;
+  if not (
+    (v_old = 'accepted' and p_next_state = 'shopping') or
+    (v_old = 'shopping' and p_next_state = 'picked_up') or
+    (v_old = 'picked_up' and p_next_state = 'on_the_way') or
+    (v_old = 'on_the_way' and p_next_state = 'delivered')
+  ) then raise exception 'Invalid request state transition'; end if;
+  update public.delivery_requests set state = p_next_state,
+    delivered_at = case when p_next_state = 'delivered' then now() else delivered_at end,
+    updated_at = now() where id = p_request_id;
+  insert into public.request_events(request_id,actor_id,from_state,to_state,note)
+    values(p_request_id,v_courier,v_old,p_next_state,p_note);
+  return true;
+end; $$;
+
+revoke all on function public.accept_delivery_request(uuid) from public;
+revoke all on function public.courier_update_request(uuid,public.request_state,text) from public;
+grant execute on function public.accept_delivery_request(uuid) to authenticated;
+grant execute on function public.courier_update_request(uuid,public.request_state,text) to authenticated;
+
+-- Intentionally no client policies to approve couriers, set fees/totals, assign jobs manually,
+-- modify trusted statuses, or write receipt records. Complete these through trusted server functions.
+-- Create private Storage buckets for courier documents and receipts separately before production.
