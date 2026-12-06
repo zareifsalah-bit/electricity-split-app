@@ -17,7 +17,7 @@ void main() {
     await tester.tap(find.text('التسجيل / الدخول كمندوب'));
     await tester.pumpAndSettle();
     expect(find.text('إنشاء حساب مندوب'), findsOneWidget);
-    expect(find.text('رقم بطاقة الرقم القومي'), findsOneWidget);
+    expect(find.text('رقم بطاقة الرقم القومي (14 رقمًا)'), findsOneWidget);
     expect(find.text('سيظل حساب المندوب قيد المراجعة ولن يستقبل طلبات قبل اعتماد الإدارة واستكمال مستندات التحقق.'), findsOneWidget);
   });
 }
